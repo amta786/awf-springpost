@@ -1,31 +1,31 @@
-Spring Boot Project: Product Management CRUD with Register, Login, File Upload, and AWS Deployment
+# AWF Spring Boot PostgreSQL Backend
 
-Welcome to this comprehensive Spring Boot tutorial where we build a Product Management system from scratch! 🚀
+Upgraded REST API backend based on `amta786/awf-springpost`, built with **Java 21**, **Spring Boot 3.5.16**, **Spring Data JPA**, **Spring Security**, **PostgreSQL (Neon)**, and **Vercel Container Runtime (`Dockerfile.vercel`)**.
 
-In this video, you will learn to implement:
+## Schema & Endpoints
 
-✅ CRUD Operations (Create, Read, Update, Delete) for Products
-✅ User Registration and Login using Spring Security
-✅ File Upload for Product Images
-✅ Thymeleaf templating engine for dynamic views
-✅ Deploying the Application on AWS
+Matches the exact PostgreSQL tables shared with the main storefront (`users`, `products`, `product_media`, `orders`, `payments`):
 
-Key Topics Covered:
+- `GET /api/v1/health` — Public service and database health check
+- `GET /api/v1/stats` — Record counts (protected)
+- `POST /api/v1/auth/register` — Create user with BCrypt password hashing (protected)
+- `POST /api/v1/auth/verify` — Verify email/password with BCrypt and automatic legacy-hash upgrade (protected)
+- `GET / POST / PUT / DELETE /api/v1/users/**` — User management (protected, never returns passwords)
+- `GET / POST / PUT / DELETE /api/v1/products/**` — Product catalog CRUD (protected)
+- `GET / POST / DELETE /api/v1/product-media/**` — Product media CRUD (protected)
+- `GET / POST / PUT / DELETE /api/v1/orders/**` — Order CRUD (protected)
+- `GET / POST / PUT /api/v1/payments/**` — Payment records CRUD (protected)
 
-Product Management CRUD with MySQL
-User authentication with registration & login
-File uploads with Spring Boot and Thymeleaf
-Styling with Bootstrap 5 for a modern look
-Deployment on AWS (Amazon Web Services)
-Whether you're a beginner or looking to enhance your Spring Boot skills, this video will guide you step by step! 💻
+All protected routes require `Authorization: Bearer <SPRING_BACKEND_API_KEY>` (or `X-API-Key`).
 
-🔗 Technologies Used:
+## Deploy to Vercel (Container Runtime)
 
-Spring Boot
-Thymeleaf
-Bootstrap 5
-MySQL Database
-AWS Deployment
-Don't forget to like, comment, and subscribe for more awesome tutorials on Java, Spring Boot, and web development! 👍
-
-#SpringBoot #CRUD #Thymeleaf #AWS #FileUpload #ProductManagement #Java #MySQL #LoginRegister #Bootstrap5
+1. Either push the contents of `spring-backend/` to `https://github.com/amta786/awf-springpost`, **or** import this repository into a separate Vercel project with **Root Directory** set to `spring-backend`.
+2. Vercel automatically detects `Dockerfile.vercel` and builds the Java 21 container.
+3. Add these **Environment Variables** in the Spring Boot Vercel project:
+   - `DATABASE_URL` — your Neon PostgreSQL connection string (`postgresql://...`)
+   - `SPRING_BACKEND_API_KEY` — a strong random secret (e.g. `openssl rand -hex 32`)
+   - `CORS_ALLOWED_ORIGINS` — optional comma-separated origins (leave empty when called server-to-server)
+4. In your main storefront project (AI Studio Secrets and/or Vercel Environment Variables), set:
+   - `SPRING_BACKEND_URL=https://awf-springpost.vercel.app` (your deployed Spring Boot URL)
+   - `SPRING_BACKEND_API_KEY` — the exact same secret from step 3

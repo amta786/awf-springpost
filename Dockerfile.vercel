@@ -1,17 +1,23 @@
-FROM eclipse-temurin:21-jdk-alpine AS build
+# syntax=docker/dockerfile:1
 
+FROM maven:3.9-eclipse-temurin-21-alpine AS build
 WORKDIR /app
 
-COPY . .
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
 
-RUN chmod +x mvnw
-RUN ./mvnw clean package -DskipTests
-
+COPY src ./src
+RUN mvn -B clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
-
 WORKDIR /app
 
+RUN addgroup -S spring && adduser -S spring -G spring
 COPY --from=build /app/target/*.jar app.jar
+RUN chown spring:spring /app/app.jar
+USER spring
 
-CMD ["java", "-jar", "app.jar"]
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+UseSerialGC -Djava.security.egd=file:/dev/./urandom"
+EXPOSE 8080
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -Dserver.address=0.0.0.0 -Dserver.port=${PORT:-8080} -jar /app/app.jar"]
