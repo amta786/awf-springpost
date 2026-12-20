@@ -124,6 +124,9 @@ public class WebhookController {
                         orderRepository.save(order);
 
                         // Update corresponding payment entity status
+                        final String finalGatewayOrderId = gatewayOrderId;
+                        final Long finalOrderId = order.getId();
+
                         Optional<PaymentEntity> paymentOpt = paymentRepository.findAllByOrderByCreatedAtDesc().stream()
                                 .filter(p -> gatewayOrderId.equals(p.getGatewayOrderId()) || order.getId().equals(p.getOrderId()))
                                 .findFirst();
