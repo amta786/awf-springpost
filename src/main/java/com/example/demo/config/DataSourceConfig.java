@@ -110,7 +110,8 @@ public class DataSourceConfig {
         String base = qIdx >= 0 ? jdbcUrl.substring(0, qIdx) : jdbcUrl;
         String query = qIdx >= 0 ? jdbcUrl.substring(qIdx + 1) : "";
         boolean isLocal = base.contains("localhost") || base.contains("127.0.0.1");
-        String normalized = rebuildQuery(query, isLocal);
+        boolean isPooler = base.contains("-pooler.");
+        String normalized = rebuildQuery(query, isLocal, isPooler);
         return normalized.isEmpty() ? base : base + "?" + normalized;
     }
 
@@ -163,12 +164,15 @@ public class DataSourceConfig {
         }
 
         boolean isLocal = hostPort.startsWith("localhost") || hostPort.startsWith("127.0.0.1");
-        String normalizedQuery = rebuildQuery(rawQuery, isLocal);
+        boolean isPooler = hostPort.contains("-pooler.");
+        String normalizedQuery = rebuildQuery(rawQuery, isLocal, isPooler);
         return new ParsedUrl(hostPort, database, username, password, normalizedQuery);
     }
 
-    private static String rebuildQuery(String rawQuery, boolean isLocal) {
+    private static String rebuildQuery(String rawQuery, boolean isLocal, boolean isPooler) {
         Map<String, String> params = new LinkedHashMap<>();
+        boolean hasSslMode = false;
+        boolean hasPrepareThreshold = false;
         if (rawQuery != null && !rawQuery.isBlank()) {
             for (String pair : rawQuery.split("&")) {
                 if (pair.isBlank()) {
@@ -180,11 +184,20 @@ public class DataSourceConfig {
                 if ("channel_binding".equalsIgnoreCase(key) || "channelBinding".equalsIgnoreCase(key)) {
                     continue;
                 }
+                if ("sslmode".equalsIgnoreCase(key)) {
+                    hasSslMode = true;
+                }
+                if ("prepareThreshold".equalsIgnoreCase(key)) {
+                    hasPrepareThreshold = true;
+                }
                 params.put(key, val);
             }
         }
-        if (!isLocal && !params.containsKey("sslmode")) {
+        if (!isLocal && !hasSslMode) {
             params.put("sslmode", "require");
+        }
+        if (isPooler && !hasPrepareThreshold) {
+            params.put("prepareThreshold", "0");
         }
         StringJoiner joiner = new StringJoiner("&");
         for (Map.Entry<String, String> entry : params.entrySet()) {

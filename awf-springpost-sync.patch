@@ -1,0 +1,3153 @@
+From 9feef5098355c0cd9fc09326cfc9a96b0e7ec369 Mon Sep 17 00:00:00 2001
+From: Claude <dev@amtashop.local>
+Date: Sun, 20 Dec 2026 05:23:00 +0000
+Subject: [PATCH] sync: mirror amtashop/spring-backend incl. PIN-code shipping
+ module; remove hardcoded DB credentials from application.properties
+
+---
+ .env.example                                  |  15 +
+ docs/SHIPPING.md                              |  79 +++++
+ pom.xml                                       |  47 +++
+ .../example/demo/config/DataSourceConfig.java |  21 +-
+ .../controller/GlobalExceptionHandler.java    | 107 +++++-
+ .../demo/controller/WebhookController.java    | 205 +++++++++++
+ .../demo/model/WebhookEventEntity.java        |  77 +++++
+ .../repository/WebhookEventRepository.java    |   7 +
+ .../demo/security/ApiKeyAuthFilter.java       |  16 +-
+ .../example/demo/security/SecurityConfig.java |  15 +-
+ .../security/ShippingRateLimitFilter.java     |  62 ++++
+ .../demo/shipping/config/ShippingConfig.java  |   8 +
+ .../controller/AdminPincodeController.java    |  36 ++
+ .../controller/PincodeController.java         |  39 +++
+ .../controller/ShippingExceptionHandler.java  |  24 ++
+ .../shipping/dto/PincodeCheckRequest.java     |   7 +
+ .../shipping/dto/PincodeImportResult.java     |   8 +
+ .../shipping/dto/PincodeServiceability.java   |  39 +++
+ .../demo/shipping/engine/ChargeLine.java      |   6 +
+ .../shipping/engine/ChargeableWeight.java     |   5 +
+ .../engine/ChargeableWeightCalculator.java    |  34 ++
+ .../shipping/engine/FreeShippingContext.java  |  14 +
+ .../shipping/engine/FreeShippingDecision.java |   5 +
+ .../engine/FreeShippingEvaluator.java         |  45 +++
+ .../shipping/engine/FreeShippingRule.java     |  16 +
+ .../example/demo/shipping/engine/GstMode.java |   4 +
+ .../example/demo/shipping/engine/Parcel.java  |  16 +
+ .../demo/shipping/engine/PaymentMethod.java   |   3 +
+ .../demo/shipping/engine/PincodeFormat.java   |  17 +
+ .../demo/shipping/engine/RateCard.java        |  28 ++
+ .../engine/ShippingChargeCalculator.java      |  93 +++++
+ .../demo/shipping/engine/ShippingQuote.java   |  17 +
+ .../engine/ShippingValidationException.java   |   6 +
+ .../demo/shipping/engine/WeightSlab.java      |  14 +
+ .../demo/shipping/engine/ZoneResolver.java    |  25 ++
+ .../shipping/model/CourierPartnerEntity.java  |  89 +++++
+ .../model/CourierServiceabilityEntity.java    |  98 ++++++
+ .../model/ShippingAuditLogEntity.java         |  61 ++++
+ .../shipping/model/ShippingPincodeEntity.java |  98 ++++++
+ .../shipping/model/ShippingZoneEntity.java    |  68 ++++
+ .../repository/CourierPartnerRepository.java  |  12 +
+ .../CourierServiceabilityRepository.java      |  10 +
+ .../ShippingAuditLogRepository.java           |  11 +
+ .../repository/ShippingPincodeRepository.java |  13 +
+ .../repository/ShippingZoneRepository.java    |  12 +
+ .../service/PincodeImportService.java         | 147 ++++++++
+ .../service/PincodeServiceabilityService.java | 128 +++++++
+ .../service/ShippingAuditService.java         |  42 +++
+ src/main/resources/application.properties     |  38 ++-
+ .../db/migration/V1__shipping_schema.sql      | 323 ++++++++++++++++++
+ .../migration/V2__shipping_seed_reference.sql |  25 ++
+ .../db/sample/sample_shipping_data.csv        |  10 +
+ .../shipping/engine/ShippingEngineTest.java   | 231 +++++++++++++
+ vercel.json                                   |   4 +
+ 54 files changed, 2560 insertions(+), 20 deletions(-)
+ create mode 100644 docs/SHIPPING.md
+ create mode 100644 src/main/java/com/example/demo/controller/WebhookController.java
+ create mode 100644 src/main/java/com/example/demo/model/WebhookEventEntity.java
+ create mode 100644 src/main/java/com/example/demo/repository/WebhookEventRepository.java
+ create mode 100644 src/main/java/com/example/demo/security/ShippingRateLimitFilter.java
+ create mode 100644 src/main/java/com/example/demo/shipping/config/ShippingConfig.java
+ create mode 100644 src/main/java/com/example/demo/shipping/controller/AdminPincodeController.java
+ create mode 100644 src/main/java/com/example/demo/shipping/controller/PincodeController.java
+ create mode 100644 src/main/java/com/example/demo/shipping/controller/ShippingExceptionHandler.java
+ create mode 100644 src/main/java/com/example/demo/shipping/dto/PincodeCheckRequest.java
+ create mode 100644 src/main/java/com/example/demo/shipping/dto/PincodeImportResult.java
+ create mode 100644 src/main/java/com/example/demo/shipping/dto/PincodeServiceability.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/ChargeLine.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/ChargeableWeight.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/ChargeableWeightCalculator.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/FreeShippingContext.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/FreeShippingDecision.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/FreeShippingEvaluator.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/FreeShippingRule.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/GstMode.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/Parcel.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/PaymentMethod.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/PincodeFormat.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/RateCard.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/ShippingChargeCalculator.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/ShippingQuote.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/ShippingValidationException.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/WeightSlab.java
+ create mode 100644 src/main/java/com/example/demo/shipping/engine/ZoneResolver.java
+ create mode 100644 src/main/java/com/example/demo/shipping/model/CourierPartnerEntity.java
+ create mode 100644 src/main/java/com/example/demo/shipping/model/CourierServiceabilityEntity.java
+ create mode 100644 src/main/java/com/example/demo/shipping/model/ShippingAuditLogEntity.java
+ create mode 100644 src/main/java/com/example/demo/shipping/model/ShippingPincodeEntity.java
+ create mode 100644 src/main/java/com/example/demo/shipping/model/ShippingZoneEntity.java
+ create mode 100644 src/main/java/com/example/demo/shipping/repository/CourierPartnerRepository.java
+ create mode 100644 src/main/java/com/example/demo/shipping/repository/CourierServiceabilityRepository.java
+ create mode 100644 src/main/java/com/example/demo/shipping/repository/ShippingAuditLogRepository.java
+ create mode 100644 src/main/java/com/example/demo/shipping/repository/ShippingPincodeRepository.java
+ create mode 100644 src/main/java/com/example/demo/shipping/repository/ShippingZoneRepository.java
+ create mode 100644 src/main/java/com/example/demo/shipping/service/PincodeImportService.java
+ create mode 100644 src/main/java/com/example/demo/shipping/service/PincodeServiceabilityService.java
+ create mode 100644 src/main/java/com/example/demo/shipping/service/ShippingAuditService.java
+ create mode 100644 src/main/resources/db/migration/V1__shipping_schema.sql
+ create mode 100644 src/main/resources/db/migration/V2__shipping_seed_reference.sql
+ create mode 100644 src/main/resources/db/sample/sample_shipping_data.csv
+ create mode 100644 src/test/java/com/example/demo/shipping/engine/ShippingEngineTest.java
+ create mode 100644 vercel.json
+
+diff --git a/.env.example b/.env.example
+index e572525..c0e343c 100644
+--- a/.env.example
++++ b/.env.example
+@@ -17,3 +17,18 @@ JPA_DDL_AUTO=update
+ 
+ # HTTP port (Vercel Container Runtime injects PORT automatically)
+ PORT=8080
++
++# ----- PIN-code shipping module -----
++# Separate secret for /api/admin/** (shipping administration)
++SPRING_ADMIN_API_KEY=
++# 32 random bytes, base64: openssl rand -base64 32  (encrypts courier API credentials at rest)
++SHIPPING_CREDENTIALS_KEY=
++# Cache: caffeine (in-memory, default) or redis
++CACHE_TYPE=caffeine
++REDIS_URL=redis://localhost:6379
++SHIPPING_CACHE_TTL=PT10M
++# Per-client limit on PIN code validation requests
++SHIPPING_RATELIMIT_PER_MINUTE=30
++# Flyway migrations
++FLYWAY_ENABLED=true
++SWAGGER_ENABLED=true
+diff --git a/docs/SHIPPING.md b/docs/SHIPPING.md
+new file mode 100644
+index 0000000..f0b24a3
+--- /dev/null
++++ b/docs/SHIPPING.md
+@@ -0,0 +1,79 @@
++# PIN-code Shipping & Delivery Module
++
++Status: **Phases 1-3 of 8 implemented** (foundation, calculation engine, PIN serviceability + import).
++See "Roadmap" at the bottom for what is still to come.
++
++## Design principles
++* **Rate calculation is independent of courier integration.** `shipping.engine` is pure Java (no Spring/DB);
++  it prices a shipment from a `RateCard` loaded from the database. Couriers only supply serviceability / live
++  rates through adapters (Phase 4), so providers can be swapped without touching checkout.
++* **Nothing is hardcoded**: courier prices, volumetric divisors, slabs, COD fees, surcharges, GST, thresholds all
++  live in PostgreSQL (`shipping_rates`, `shipping_weight_slabs`, `courier_partners`, `shipping_rules`).
++* **No fabricated serviceability.** An unknown PIN is "not deliverable", not "probably fine".
++* **Backend is authoritative.** Prices/serviceability must be recomputed server-side at order creation (Phase 6).
++
++## Calculation
++```
++volumetric_kg = sum( L x W x H (cm) / divisor x qty )          # divisor from courier / rate card
++chargeable_kg = ceil_to_step( max(actual, volumetric, min_chargeable), rounding_step )
++freight       = slab.charge + ceil((chargeable - slab.from)/step) * step_charge
++subtotal      = freight + fuel% * freight + COD + remote + handling      (floored at min shipping charge)
++COD           = max(cod_fixed, cod_percent * order_value)                  (COD orders only)
++discount      = free-shipping waiver (COD fee kept unless rule says waive_cod_charge)
++GST           = EXCLUSIVE: added on (subtotal - discount) | INCLUSIVE: extracted for display | NONE
++```
++Free-shipping thresholds are compared against the cart subtotal **after discounts** unless a rule is set to
++`BEFORE_DISCOUNT`. Product/category rules require every cart item to qualify.
++
++> GST on courier/logistics charges is configured per rate card (`gst_percent`, `gst_mode`). Confirm the correct
++> rate and treatment for your business with a chartered accountant; it is deliberately not hardcoded.
++
++## Database
++Flyway migrations in `src/main/resources/db/migration`:
++* `V1__shipping_schema.sql` - 15 required tables + `shipping_audit_log` (admin change audit).
++* `V2__shipping_seed_reference.sql` - zones, shipping methods, disabled courier rows. **No prices, no
++  serviceability, no credentials.**
++* Existing tables (`users, products, orders, payments`) are not modified. They use TEXT ids, so the new tables
++  reference them by plain TEXT columns (validated in the service layer) instead of FKs; this keeps fresh installs
++  working because Flyway runs before Hibernate creates the legacy tables.
++* `spring.flyway.baseline-on-migrate=true` + `baseline-version=0` lets Flyway adopt the existing production DB.
++  Take a Neon branch/backup before the first deploy.
++* Sample data for testing: `src/main/resources/db/sample/sample_shipping_data.csv` (import via the admin API).
++  It is not part of migrations, so it never reaches production unless you import it.
++
++## Endpoints implemented so far
++| Method | Path | Auth | Notes |
++|---|---|---|---|
++| POST | `/api/shipping/check-pincode` | service key | body `{ "pincode": "110001" }`; rate limited |
++| GET  | `/api/shipping/serviceability/{pincode}` | service key | same result; rate limited |
++| POST | `/api/admin/shipping/pincodes/import` | **admin key** | multipart CSV `file`; `dryRun`, `strict` params; audited |
++
++Swagger UI: `/swagger-ui.html`, spec: `/api-docs` (both require the API key).
++
++Responses carry one of: `DELIVERY_AVAILABLE`, `DELIVERY_UNAVAILABLE`, `COD_UNAVAILABLE_PREPAID_AVAILABLE`,
++`TEMPORARY_DISRUPTION`, `COURIER_SERVICE_UNAVAILABLE`.
++
++## Security
++* `SPRING_BACKEND_API_KEY` -> `ROLE_SERVICE` (storefront server). `SPRING_ADMIN_API_KEY` -> `ROLE_SERVICE` +
++  `ROLE_ADMIN` (required for `/api/admin/**`). Never expose either key to browsers.
++* The storefront should forward the end customer's address in `X-Client-IP` (used for rate limiting) and the
++  admin user in `X-Actor` (recorded in the audit log).
++* PIN rate limit: `SHIPPING_RATELIMIT_PER_MINUTE` per client (in-memory per instance).
++* Courier credentials: stored encrypted (`SHIPPING_CREDENTIALS_KEY`, AES-256-GCM) - wired up in Phase 4.
++
++## Caching
++`pincodeServiceability` cache: Caffeine (10 min expiry) by default, Redis with `CACHE_TYPE=redis` + `REDIS_URL`.
++PIN imports clear the cache.
++
++## Tests
++`mvn test` runs `ShippingEngineTest` (21 pure unit tests: volumetric weight, slabs, COD, surcharges, GST modes,
++free-shipping rules, zone resolution, input validation). Phase 4+ adds Testcontainers integration tests.
++
++## Roadmap
++4. Courier adapters (Shiprocket, Delhivery, Blue Dart, Ecom Express): serviceability/rates/AWB/pickup/tracking/
++   cancel/NDR/RTO/reverse pickup, Resilience4j, idempotent shipment creation, webhook signature verification.
++5. Warehouses + multi-warehouse cart splitting and consolidation.
++6. `/api/shipping/calculate`, `/methods`, `/estimate`; checkout UI; backend revalidation in `/api/payments/create`;
++   persist calculation breakdown on the order.
++7. Admin dashboard (rates, zones, slabs, warehouses, couriers, rules, shipments, audit log, Excel import).
++8. Docker Compose (Postgres + Redis), deployment docs, remaining integration tests.
+diff --git a/pom.xml b/pom.xml
+index f592962..bd87cfa 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -19,6 +19,9 @@
+ 
+     <properties>
+         <java.version>21</java.version>
++        <resilience4j.version>2.2.0</resilience4j.version>
++        <springdoc.version>2.8.9</springdoc.version>
++        <commons-csv.version>1.12.0</commons-csv.version>
+     </properties>
+ 
+     <dependencies>
+@@ -47,6 +50,50 @@
+             <artifactId>postgresql</artifactId>
+             <scope>runtime</scope>
+         </dependency>
++        <!-- ===== PIN-code shipping module ===== -->
++        <dependency>
++            <groupId>org.flywaydb</groupId>
++            <artifactId>flyway-core</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.flywaydb</groupId>
++            <artifactId>flyway-database-postgresql</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-cache</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>com.github.ben-manes.caffeine</groupId>
++            <artifactId>caffeine</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-data-redis</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-webflux</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-aop</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>io.github.resilience4j</groupId>
++            <artifactId>resilience4j-spring-boot3</artifactId>
++            <version>${resilience4j.version}</version>
++        </dependency>
++        <dependency>
++            <groupId>org.springdoc</groupId>
++            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
++            <version>${springdoc.version}</version>
++        </dependency>
++        <dependency>
++            <groupId>org.apache.commons</groupId>
++            <artifactId>commons-csv</artifactId>
++            <version>${commons-csv.version}</version>
++        </dependency>
+         <dependency>
+             <groupId>org.springframework.boot</groupId>
+             <artifactId>spring-boot-starter-test</artifactId>
+diff --git a/src/main/java/com/example/demo/config/DataSourceConfig.java b/src/main/java/com/example/demo/config/DataSourceConfig.java
+index f6a81d5..6cb243a 100644
+--- a/src/main/java/com/example/demo/config/DataSourceConfig.java
++++ b/src/main/java/com/example/demo/config/DataSourceConfig.java
+@@ -110,7 +110,8 @@ public class DataSourceConfig {
+         String base = qIdx >= 0 ? jdbcUrl.substring(0, qIdx) : jdbcUrl;
+         String query = qIdx >= 0 ? jdbcUrl.substring(qIdx + 1) : "";
+         boolean isLocal = base.contains("localhost") || base.contains("127.0.0.1");
+-        String normalized = rebuildQuery(query, isLocal);
++        boolean isPooler = base.contains("-pooler.");
++        String normalized = rebuildQuery(query, isLocal, isPooler);
+         return normalized.isEmpty() ? base : base + "?" + normalized;
+     }
+ 
+@@ -163,12 +164,15 @@ public class DataSourceConfig {
+         }
+ 
+         boolean isLocal = hostPort.startsWith("localhost") || hostPort.startsWith("127.0.0.1");
+-        String normalizedQuery = rebuildQuery(rawQuery, isLocal);
++        boolean isPooler = hostPort.contains("-pooler.");
++        String normalizedQuery = rebuildQuery(rawQuery, isLocal, isPooler);
+         return new ParsedUrl(hostPort, database, username, password, normalizedQuery);
+     }
+ 
+-    private static String rebuildQuery(String rawQuery, boolean isLocal) {
++    private static String rebuildQuery(String rawQuery, boolean isLocal, boolean isPooler) {
+         Map<String, String> params = new LinkedHashMap<>();
++        boolean hasSslMode = false;
++        boolean hasPrepareThreshold = false;
+         if (rawQuery != null && !rawQuery.isBlank()) {
+             for (String pair : rawQuery.split("&")) {
+                 if (pair.isBlank()) {
+@@ -180,12 +184,21 @@ public class DataSourceConfig {
+                 if ("channel_binding".equalsIgnoreCase(key) || "channelBinding".equalsIgnoreCase(key)) {
+                     continue;
+                 }
++                if ("sslmode".equalsIgnoreCase(key)) {
++                    hasSslMode = true;
++                }
++                if ("prepareThreshold".equalsIgnoreCase(key)) {
++                    hasPrepareThreshold = true;
++                }
+                 params.put(key, val);
+             }
+         }
+-        if (!isLocal && !params.containsKey("sslmode")) {
++        if (!isLocal && !hasSslMode) {
+             params.put("sslmode", "require");
+         }
++        if (isPooler && !hasPrepareThreshold) {
++            params.put("prepareThreshold", "0");
++        }
+         StringJoiner joiner = new StringJoiner("&");
+         for (Map.Entry<String, String> entry : params.entrySet()) {
+             joiner.add(entry.getValue().isEmpty() ? entry.getKey() : entry.getKey() + "=" + entry.getValue());
+diff --git a/src/main/java/com/example/demo/controller/GlobalExceptionHandler.java b/src/main/java/com/example/demo/controller/GlobalExceptionHandler.java
+index 9e00660..5db30fa 100644
+--- a/src/main/java/com/example/demo/controller/GlobalExceptionHandler.java
++++ b/src/main/java/com/example/demo/controller/GlobalExceptionHandler.java
+@@ -1,8 +1,13 @@
+ package com.example.demo.controller;
+ 
++import java.sql.SQLException;
++import java.util.LinkedHashMap;
+ import java.util.Map;
+ import java.util.regex.Pattern;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
+ import org.springframework.dao.DataIntegrityViolationException;
++import org.springframework.dao.IncorrectResultSizeDataAccessException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.http.converter.HttpMessageNotReadableException;
+@@ -13,6 +18,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
+ @RestControllerAdvice
+ public class GlobalExceptionHandler {
+ 
++    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
++
+     private static final Pattern PG_URL_PATTERN = Pattern.compile("(?i)(jdbc:)?postgres(?:ql)?://[^\\s'\"`]+");
+     private static final Pattern NPG_TOKEN_PATTERN = Pattern.compile("\\bnpg_[A-Za-z0-9_-]+");
+     private static final Pattern SECRET_KV_PATTERN =
+@@ -24,24 +31,112 @@ public class GlobalExceptionHandler {
+                 .findFirst()
+                 .map(fe -> fe.getField() + " " + (fe.getDefaultMessage() == null ? "is invalid" : fe.getDefaultMessage()))
+                 .orElse("Invalid request payload.");
+-        return ResponseEntity.badRequest().body(Map.of("error", "ValidationError", "message", sanitize(msg)));
++        return build(HttpStatus.BAD_REQUEST, "ValidationError", sanitize(msg), null);
+     }
+ 
+     @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class})
+     public ResponseEntity<Map<String, String>> handleBadRequest(Exception ex) {
+-        return ResponseEntity.badRequest().body(Map.of("error", "BadRequest", "message", "Invalid request payload."));
++        log.warn("[API] Bad request ({}): {}", ex.getClass().getSimpleName(), sanitize(ex.getMessage()));
++        return build(HttpStatus.BAD_REQUEST, "BadRequest", "Invalid request payload.", null);
++    }
++
++    @ExceptionHandler(IncorrectResultSizeDataAccessException.class)
++    public ResponseEntity<Map<String, String>> handleDuplicateLookup(IncorrectResultSizeDataAccessException ex) {
++        log.warn("[API] Duplicate record lookup: {}", sanitize(ex.getMessage()));
++        return build(HttpStatus.CONFLICT, "Conflict", "A duplicate record already exists.", "DUPLICATE_RECORD");
+     }
+ 
+     @ExceptionHandler(DataIntegrityViolationException.class)
+     public ResponseEntity<Map<String, String>> handleConflict(DataIntegrityViolationException ex) {
+-        return ResponseEntity.status(HttpStatus.CONFLICT)
+-                .body(Map.of("error", "Conflict", "message", "Record conflicts with an existing database constraint."));
++        SQLException sqlEx = findSqlException(ex);
++        String sqlState = sqlEx != null ? sqlEx.getSQLState() : null;
++        log.warn("[API] Data integrity violation (sqlState={}): {}", sqlState, sanitize(rootMessage(ex)));
++        if ("23502".equals(sqlState)) {
++            return build(
++                    HttpStatus.BAD_REQUEST,
++                    "ValidationError",
++                    "A required database field is missing. Check that DATABASE_URL points to the storefront database.",
++                    sqlState);
++        }
++        return build(
++                HttpStatus.CONFLICT,
++                "Conflict",
++                "Record conflicts with an existing database constraint.",
++                sqlState);
+     }
+ 
+     @ExceptionHandler(Exception.class)
+     public ResponseEntity<Map<String, String>> handleGeneric(Exception ex) {
+-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+-                .body(Map.of("error", "InternalServerError", "message", "Unable to complete database operation."));
++        SQLException sqlEx = findSqlException(ex);
++        String sqlState = sqlEx != null ? sqlEx.getSQLState() : null;
++        log.error(
++                "[API] Unhandled exception ({}, sqlState={}): {}",
++                ex.getClass().getSimpleName(),
++                sqlState,
++                sanitize(rootMessage(ex)));
++
++        if ("22P02".equals(sqlState) || "42883".equals(sqlState)) {
++            return build(
++                    HttpStatus.INTERNAL_SERVER_ERROR,
++                    "SchemaMismatch",
++                    "Database table column types do not match (for example, old numeric IDs instead of text IDs). Point DATABASE_URL to the storefront PostgreSQL database.",
++                    sqlState);
++        }
++        if ("42703".equals(sqlState) || "42P01".equals(sqlState)) {
++            return build(
++                    HttpStatus.INTERNAL_SERVER_ERROR,
++                    "SchemaMismatch",
++                    "Database is missing a required table or column. Point DATABASE_URL to the storefront PostgreSQL database.",
++                    sqlState);
++        }
++        if (sqlState != null && sqlState.startsWith("08")) {
++            return build(
++                    HttpStatus.SERVICE_UNAVAILABLE,
++                    "DatabaseUnavailable",
++                    "Database connection was interrupted. Please try again.",
++                    sqlState);
++        }
++        return build(
++                HttpStatus.INTERNAL_SERVER_ERROR,
++                "InternalServerError",
++                "Unable to complete database operation.",
++                sqlState);
++    }
++
++    private static ResponseEntity<Map<String, String>> build(
++            HttpStatus status, String error, String message, String sqlState) {
++        Map<String, String> body = new LinkedHashMap<>();
++        body.put("error", error);
++        body.put("message", message);
++        if (sqlState != null && !sqlState.isBlank()) {
++            body.put("code", sqlState);
++        }
++        return ResponseEntity.status(status).body(body);
++    }
++
++    private static SQLException findSqlException(Throwable ex) {
++        Throwable cur = ex;
++        int depth = 0;
++        while (cur != null && depth++ < 20) {
++            if (cur instanceof SQLException sqlEx) {
++                return sqlEx;
++            }
++            cur = cur.getCause();
++        }
++        return null;
++    }
++
++    private static String rootMessage(Throwable ex) {
++        Throwable cur = ex;
++        String last = ex != null ? ex.getMessage() : null;
++        int depth = 0;
++        while (cur != null && depth++ < 20) {
++            if (cur.getMessage() != null && !cur.getMessage().isBlank()) {
++                last = cur.getMessage();
++            }
++            cur = cur.getCause();
++        }
++        return last;
+     }
+ 
+     private static String sanitize(String input) {
+diff --git a/src/main/java/com/example/demo/controller/WebhookController.java b/src/main/java/com/example/demo/controller/WebhookController.java
+new file mode 100644
+index 0000000..bae0325
+--- /dev/null
++++ b/src/main/java/com/example/demo/controller/WebhookController.java
+@@ -0,0 +1,205 @@
++package com.example.demo.controller;
++
++import com.example.demo.config.UtcLocalDateTimeCodec;
++import com.example.demo.model.OrderEntity;
++import com.example.demo.model.PaymentEntity;
++import com.example.demo.model.WebhookEventEntity;
++import com.example.demo.repository.OrderRepository;
++import com.example.demo.repository.PaymentRepository;
++import com.example.demo.repository.WebhookEventRepository;
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import jakarta.servlet.http.HttpServletRequest;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.time.LocalDateTime;
++import java.util.Map;
++import java.util.Optional;
++import javax.crypto.Mac;
++import javax.crypto.spec.SecretKeySpec;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/api/v1/webhooks")
++public class WebhookController {
++
++    private static final Logger log = LoggerFactory.getLogger(WebhookController.class);
++
++    @Value("${RAZORPAY_KEY_SECRET:${PAYMENT_SHARED_SECRET:}}")
++    private String webhookSecret;
++
++    private final WebhookEventRepository webhookEventRepository;
++    private final OrderRepository orderRepository;
++    private final PaymentRepository paymentRepository;
++    private final ObjectMapper objectMapper;
++
++    public WebhookController(
++            WebhookEventRepository webhookEventRepository,
++            OrderRepository orderRepository,
++            PaymentRepository paymentRepository,
++            ObjectMapper objectMapper) {
++        this.webhookEventRepository = webhookEventRepository;
++        this.orderRepository = orderRepository;
++        this.paymentRepository = paymentRepository;
++        this.objectMapper = objectMapper;
++    }
++
++    @PostMapping("/razorpay")
++    public ResponseEntity<Map<String, Object>> handleRazorpayWebhook(
++            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
++            @RequestBody String rawPayload) {
++
++        String eventId = "evt_" + UUID_MD5(rawPayload);
++        
++        // 1. Idempotency Check: prevent duplicate event processing
++        if (webhookEventRepository.existsById(eventId)) {
++            log.info("[Webhook] Duplicate Razorpay event received (eventId={}). Skipping.", eventId);
++            return ResponseEntity.ok(Map.of("status", "duplicate", "event_id", eventId));
++        }
++
++        // 2. Parse payload safely
++        String eventType = "payment.captured";
++        String gatewayOrderId = null;
++        String paymentId = null;
++        try {
++            JsonNode root = objectMapper.readTree(rawPayload);
++            if (root.has("event")) {
++                eventType = root.get("event").asText("payment.captured");
++            }
++            if (root.has("payload") && root.get("payload").has("payment")) {
++                JsonNode payEntity = root.get("payload").get("payment").get("entity");
++                if (payEntity != null) {
++                    if (payEntity.has("order_id")) {
++                        gatewayOrderId = payEntity.get("order_id").asText(null);
++                    }
++                    if (payEntity.has("id")) {
++                        paymentId = payEntity.get("id").asText(null);
++                    }
++                }
++            }
++        } catch (Exception e) {
++            log.error("[Webhook] Failed to parse Razorpay webhook payload: {}", e.getMessage());
++            saveWebhookEvent(eventId, "razorpay", "parse.failed", rawPayload, "failed", e.getMessage());
++            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
++                    .body(Map.of("status", "error", "message", "Invalid JSON payload"));
++        }
++
++        // 3. Verify Signature if webhookSecret is configured
++        if (webhookSecret != null && !webhookSecret.isBlank()) {
++            if (signature == null || signature.isBlank()) {
++                log.warn("[Webhook] Missing X-Razorpay-Signature header.");
++                saveWebhookEvent(eventId, "razorpay", eventType, rawPayload, "failed", "Missing signature");
++                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
++                        .body(Map.of("status", "unauthorized", "message", "Missing webhook signature"));
++            }
++            boolean sigValid = verifyHmacSha256(rawPayload, signature, webhookSecret);
++            if (!sigValid) {
++                log.warn("[Webhook] Invalid Razorpay webhook signature.");
++                saveWebhookEvent(eventId, "razorpay", eventType, rawPayload, "failed", "Invalid signature");
++                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
++                        .body(Map.of("status", "unauthorized", "message", "Invalid webhook signature"));
++            }
++        }
++
++        // 4. Process Event & Reconcile Order / Payment transactions
++        try {
++            if (gatewayOrderId != null && !gatewayOrderId.isBlank()) {
++                Optional<OrderEntity> orderOpt = orderRepository.findByGatewayOrderId(gatewayOrderId);
++                if (orderOpt.isPresent()) {
++                    OrderEntity order = orderOpt.get();
++                    if ("payment.captured".equals(eventType) || "order.paid".equals(eventType)) {
++                        order.setPaymentStatus("paid");
++                        if (paymentId != null && !paymentId.isBlank()) {
++                            order.setTransactionId(paymentId);
++                        }
++                        orderRepository.save(order);
++
++                        // Update corresponding payment entity status
++                        Optional<PaymentEntity> paymentOpt = paymentRepository.findAllByOrderByCreatedAtDesc().stream()
++                                .filter(p -> gatewayOrderId.equals(p.getGatewayOrderId()) || order.getId().equals(p.getOrderId()))
++                                .findFirst();
++                        if (paymentOpt.isPresent()) {
++                            PaymentEntity payment = paymentOpt.get();
++                            payment.setStatus("completed");
++                            if (paymentId != null && !paymentId.isBlank()) {
++                                payment.setTransactionId(paymentId);
++                            }
++                            payment.setUpdatedAt(UtcLocalDateTimeCodec.nowUtc());
++                            paymentRepository.save(payment);
++                        }
++                        log.info("[Webhook] Order #{0} successfully reconciled as paid via Razorpay webhook.", order.getId());
++                    } else if ("payment.failed".equals(eventType)) {
++                        order.setPaymentStatus("failed");
++                        orderRepository.save(order);
++                        log.info("[Webhook] Order #{0} marked failed via Razorpay webhook.", order.getId());
++                    }
++                }
++            }
++
++            saveWebhookEvent(eventId, "razorpay", eventType, rawPayload, "processed", null);
++            return ResponseEntity.ok(Map.of("status", "success", "event_id", eventId));
++        } catch (Exception e) {
++            log.error("[Webhook] Error reconciling webhook event {}: {}", eventType, e.getMessage());
++            saveWebhookEvent(eventId, "razorpay", eventType, rawPayload, "failed", e.getMessage());
++            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
++                    .body(Map.of("status", "error", "message", e.getMessage()));
++        }
++    }
++
++    private void saveWebhookEvent(String eventId, String gateway, String eventType, String payload, String status, String error) {
++        try {
++            WebhookEventEntity ev = new WebhookEventEntity();
++            ev.setEventId(eventId);
++            ev.setGateway(gateway);
++            ev.setEventType(eventType);
++            ev.setPayload(payload != null ? payload : "{}");
++            ev.setStatus(status);
++            ev.setErrorMessage(error);
++            ev.setCreatedAt(UtcLocalDateTimeCodec.nowUtc());
++            webhookEventRepository.save(ev);
++        } catch (Exception ignored) {
++            // Ensure event saving failure never blocks webhook HTTP response
++        }
++    }
++
++    private static boolean verifyHmacSha256(String payload, String signature, String secret) {
++        try {
++            Mac mac = Mac.getInstance("HmacSHA256");
++            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
++            byte[] hash = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
++            StringBuilder sb = new StringBuilder();
++            for (byte b : hash) {
++                sb.append(String.format("%02x", b));
++            }
++            String calculated = sb.toString();
++            return MessageDigest.isEqual(
++                    calculated.getBytes(StandardCharsets.UTF_8),
++                    signature.trim().toLowerCase().getBytes(StandardCharsets.UTF_8));
++        } catch (Exception e) {
++            return false;
++        }
++    }
++
++    private static String UUID_MD5(String input) {
++        try {
++            MessageDigest md = MessageDigest.getInstance("MD5");
++            byte[] array = md.digest(input.getBytes(StandardCharsets.UTF_8));
++            StringBuilder sb = new StringBuilder();
++            for (byte b : array) {
++                sb.append(String.format("%02x", b));
++            }
++            return sb.toString();
++        } catch (Exception e) {
++            return Long.toHexString(System.currentTimeMillis());
++        }
++    }
++}
+diff --git a/src/main/java/com/example/demo/model/WebhookEventEntity.java b/src/main/java/com/example/demo/model/WebhookEventEntity.java
+new file mode 100644
+index 0000000..acde759
+--- /dev/null
++++ b/src/main/java/com/example/demo/model/WebhookEventEntity.java
+@@ -0,0 +1,77 @@
++package com.example.demo.model;
++
++import com.example.demo.config.UtcLocalDateTimeCodec;
++import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
++import com.fasterxml.jackson.databind.annotation.JsonSerialize;
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.Id;
++import jakarta.persistence.PrePersist;
++import jakarta.persistence.Table;
++import java.time.LocalDateTime;
++
++@Entity
++@Table(name = "webhook_events")
++public class WebhookEventEntity {
++
++    @Id
++    @Column(name = "event_id", columnDefinition = "text")
++    private String eventId;
++
++    @Column(name = "gateway", nullable = false, columnDefinition = "text")
++    private String gateway = "razorpay";
++
++    @Column(name = "event_type", nullable = false, columnDefinition = "text")
++    private String eventType;
++
++    @Column(name = "payload", nullable = false, columnDefinition = "text")
++    private String payload = "{}";
++
++    @Column(name = "status", nullable = false, columnDefinition = "text")
++    private String status = "processed"; // 'received' | 'processed' | 'failed' | 'duplicate'
++
++    @Column(name = "error_message", columnDefinition = "text")
++    private String errorMessage;
++
++    @JsonSerialize(using = UtcLocalDateTimeCodec.Serializer.class)
++    @JsonDeserialize(using = UtcLocalDateTimeCodec.Deserializer.class)
++    @Column(name = "created_at", nullable = false)
++    private LocalDateTime createdAt;
++
++    @PrePersist
++    public void prePersist() {
++        if (createdAt == null) {
++            createdAt = UtcLocalDateTimeCodec.nowUtc();
++        }
++        if (status == null || status.isBlank()) {
++            status = "processed";
++        }
++        if (gateway == null || gateway.isBlank()) {
++            gateway = "razorpay";
++        }
++        if (payload == null) {
++            payload = "{}";
++        }
++    }
++
++    public String getEventId() { return eventId; }
++    public void setEventId(String eventId) { this.eventId = eventId; }
++
++    public String getGateway() { return gateway; }
++    public void setGateway(String gateway) { this.gateway = gateway; }
++
++    public String getEventType() { return eventType; }
++    public void setEventType(String eventType) { this.eventType = eventType; }
++
++    public String getPayload() { return payload; }
++    public void setPayload(String payload) { this.payload = payload; }
++
++    public String getStatus() { return status; }
++    public void setStatus(String status) { this.status = status; }
++
++    public String getErrorMessage() { return errorMessage; }
++    public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
++
++    public LocalDateTime getCreatedAt() { return createdAt; }
++    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
++}
+diff --git a/src/main/java/com/example/demo/repository/WebhookEventRepository.java b/src/main/java/com/example/demo/repository/WebhookEventRepository.java
+new file mode 100644
+index 0000000..03b082f
+--- /dev/null
++++ b/src/main/java/com/example/demo/repository/WebhookEventRepository.java
+@@ -0,0 +1,7 @@
++package com.example.demo.repository;
++
++import com.example.demo.model.WebhookEventEntity;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface WebhookEventRepository extends JpaRepository<WebhookEventEntity, String> {
++}
+diff --git a/src/main/java/com/example/demo/security/ApiKeyAuthFilter.java b/src/main/java/com/example/demo/security/ApiKeyAuthFilter.java
+index 23a9b7b..239c25f 100644
+--- a/src/main/java/com/example/demo/security/ApiKeyAuthFilter.java
++++ b/src/main/java/com/example/demo/security/ApiKeyAuthFilter.java
+@@ -17,9 +17,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
+ public class ApiKeyAuthFilter extends OncePerRequestFilter {
+ 
+     private final String expectedApiKey;
++    private final String adminApiKey;
+ 
+     public ApiKeyAuthFilter(String expectedApiKey) {
++        this(expectedApiKey, "");
++    }
++
++    /** adminApiKey (optional) additionally grants ROLE_ADMIN for /api/admin/** shipping administration. */
++    public ApiKeyAuthFilter(String expectedApiKey, String adminApiKey) {
+         this.expectedApiKey = expectedApiKey == null ? "" : expectedApiKey.trim();
++        this.adminApiKey = adminApiKey == null ? "" : adminApiKey.trim();
+     }
+ 
+     @Override
+@@ -50,7 +57,8 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
+         }
+ 
+         String provided = extractToken(request);
+-        if (provided.isEmpty() || !constantTimeEquals(expectedApiKey, provided)) {
++        boolean isAdmin = !adminApiKey.isEmpty() && !provided.isEmpty() && constantTimeEquals(adminApiKey, provided);
++        if (provided.isEmpty() || (!isAdmin && !constantTimeEquals(expectedApiKey, provided))) {
+             writeJsonError(
+                     response,
+                     HttpServletResponse.SC_UNAUTHORIZED,
+@@ -60,9 +68,11 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
+         }
+ 
+         UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+-                "storefront-service",
++                isAdmin ? "admin-service" : "storefront-service",
+                 null,
+-                List.of(new SimpleGrantedAuthority("ROLE_SERVICE")));
++                isAdmin
++                        ? List.of(new SimpleGrantedAuthority("ROLE_SERVICE"), new SimpleGrantedAuthority("ROLE_ADMIN"))
++                        : List.of(new SimpleGrantedAuthority("ROLE_SERVICE")));
+         SecurityContextHolder.getContext().setAuthentication(auth);
+         filterChain.doFilter(request, response);
+     }
+diff --git a/src/main/java/com/example/demo/security/SecurityConfig.java b/src/main/java/com/example/demo/security/SecurityConfig.java
+index e9121ae..6eb5770 100644
+--- a/src/main/java/com/example/demo/security/SecurityConfig.java
++++ b/src/main/java/com/example/demo/security/SecurityConfig.java
+@@ -23,6 +23,12 @@ public class SecurityConfig {
+     @Value("${app.security.api-key:}")
+     private String apiKey;
+ 
++    @Value("${app.security.admin-api-key:}")
++    private String adminApiKey;
++
++    @Value("${app.shipping.ratelimit.per-minute:30}")
++    private int shippingRateLimitPerMinute;
++
+     @Value("${app.cors.allowed-origins:}")
+     private String allowedOrigins;
+ 
+@@ -33,7 +39,8 @@ public class SecurityConfig {
+ 
+     @Bean
+     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+-        ApiKeyAuthFilter apiKeyFilter = new ApiKeyAuthFilter(apiKey);
++        ApiKeyAuthFilter apiKeyFilter = new ApiKeyAuthFilter(apiKey, adminApiKey);
++        ShippingRateLimitFilter rateLimitFilter = new ShippingRateLimitFilter(shippingRateLimitPerMinute);
+         http
+                 .csrf(AbstractHttpConfigurer::disable)
+                 .httpBasic(AbstractHttpConfigurer::disable)
+@@ -44,8 +51,10 @@ public class SecurityConfig {
+                 .authorizeHttpRequests(auth -> auth
+                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                         .requestMatchers("/", "/api/v1/health", "/actuator/health", "/actuator/health/**").permitAll()
++                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                         .anyRequest().authenticated())
+-                .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class);
++                .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class)
++                .addFilterAfter(rateLimitFilter, ApiKeyAuthFilter.class);
+         return http.build();
+     }
+ 
+@@ -58,7 +67,7 @@ public class SecurityConfig {
+                 .toList();
+         config.setAllowedOrigins(origins);
+         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-API-Key"));
++        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-API-Key", "X-Client-IP", "X-Actor", "Idempotency-Key"));
+         config.setAllowCredentials(false);
+         config.setMaxAge(3600L);
+ 
+diff --git a/src/main/java/com/example/demo/security/ShippingRateLimitFilter.java b/src/main/java/com/example/demo/security/ShippingRateLimitFilter.java
+new file mode 100644
+index 0000000..e1b43e1
+--- /dev/null
++++ b/src/main/java/com/example/demo/security/ShippingRateLimitFilter.java
+@@ -0,0 +1,62 @@
++package com.example.demo.security;
++
++import jakarta.servlet.FilterChain;
++import jakarta.servlet.ServletException;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.util.concurrent.ConcurrentHashMap;
++import org.springframework.http.MediaType;
++import org.springframework.web.filter.OncePerRequestFilter;
++
++/**
++ * Fixed-window rate limiter for the public PIN-code validation endpoints.
++ * The caller is normally the storefront server, so the end customer's address is expected in X-Client-IP
++ * (falls back to the socket address). In-memory per instance: for multi-instance deployments put an edge
++ * limiter (or Redis-backed bucket) in front as well.
++ */
++public class ShippingRateLimitFilter extends OncePerRequestFilter {
++
++    private static final long WINDOW_MS = 60_000L;
++    private final int limitPerWindow;
++    private final ConcurrentHashMap<String, long[]> windows = new ConcurrentHashMap<>(); // key -> [windowStart, count]
++
++    public ShippingRateLimitFilter(int limitPerWindow) {
++        this.limitPerWindow = Math.max(1, limitPerWindow);
++    }
++
++    @Override
++    protected boolean shouldNotFilter(HttpServletRequest request) {
++        String p = request.getRequestURI();
++        return p == null || !(p.equals("/api/shipping/check-pincode") || p.startsWith("/api/shipping/serviceability/"));
++    }
++
++    @Override
++    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
++            throws ServletException, IOException {
++        String client = req.getHeader("X-Client-IP");
++        if (client == null || client.isBlank()) client = req.getRemoteAddr();
++        client = client.trim();
++        if (client.length() > 64) client = client.substring(0, 64);
++
++        long now = System.currentTimeMillis();
++        long[] w = windows.compute(client, (k, cur) -> {
++            if (cur == null || now - cur[0] >= WINDOW_MS) return new long[]{now, 1};
++            cur[1]++;
++            return cur;
++        });
++        if (windows.size() > 50_000) windows.entrySet().removeIf(e -> now - e.getValue()[0] >= WINDOW_MS);
++
++        if (w[1] > limitPerWindow) {
++            long retry = Math.max(1, (WINDOW_MS - (now - w[0])) / 1000);
++            res.setStatus(429);
++            res.setHeader("Retry-After", String.valueOf(retry));
++            res.setContentType(MediaType.APPLICATION_JSON_VALUE);
++            res.setCharacterEncoding(StandardCharsets.UTF_8.name());
++            res.getWriter().write("{\"error\":\"TooManyRequests\",\"message\":\"Too many PIN code checks. Please retry shortly.\"}");
++            return;
++        }
++        chain.doFilter(req, res);
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/config/ShippingConfig.java b/src/main/java/com/example/demo/shipping/config/ShippingConfig.java
+new file mode 100644
+index 0000000..605dc0d
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/config/ShippingConfig.java
+@@ -0,0 +1,8 @@
++package com.example.demo.shipping.config;
++
++import org.springframework.cache.annotation.EnableCaching;
++import org.springframework.context.annotation.Configuration;
++
++@Configuration
++@EnableCaching
++public class ShippingConfig {}
+diff --git a/src/main/java/com/example/demo/shipping/controller/AdminPincodeController.java b/src/main/java/com/example/demo/shipping/controller/AdminPincodeController.java
+new file mode 100644
+index 0000000..9a4ea29
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/controller/AdminPincodeController.java
+@@ -0,0 +1,36 @@
++package com.example.demo.shipping.controller;
++
++import com.example.demo.shipping.dto.PincodeImportResult;
++import com.example.demo.shipping.service.PincodeImportService;
++import com.example.demo.shipping.service.ShippingAuditService;
++import io.swagger.v3.oas.annotations.Operation;
++import io.swagger.v3.oas.annotations.tags.Tag;
++import jakarta.servlet.http.HttpServletRequest;
++import java.io.IOException;
++import org.springframework.http.MediaType;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++import org.springframework.web.multipart.MultipartFile;
++
++@RestController
++@RequestMapping("/api/admin/shipping")
++@Tag(name = "Shipping admin")
++public class AdminPincodeController {
++
++    private final PincodeImportService importService;
++
++    public AdminPincodeController(PincodeImportService importService) {
++        this.importService = importService;
++    }
++
++    @PostMapping(value = "/pincodes/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
++    @Operation(summary = "Bulk import PIN code master data from CSV (dryRun to validate only; strict aborts on any bad row)")
++    public PincodeImportResult importPincodes(@RequestParam("file") MultipartFile file,
++                                              @RequestParam(defaultValue = "false") boolean dryRun,
++                                              @RequestParam(defaultValue = "true") boolean strict,
++                                              HttpServletRequest request) throws IOException {
++        return importService.importCsv(file.getInputStream(), dryRun, strict, ShippingAuditService.resolveActor(request));
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/controller/PincodeController.java b/src/main/java/com/example/demo/shipping/controller/PincodeController.java
+new file mode 100644
+index 0000000..c5ace59
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/controller/PincodeController.java
+@@ -0,0 +1,39 @@
++package com.example.demo.shipping.controller;
++
++import com.example.demo.shipping.dto.PincodeCheckRequest;
++import com.example.demo.shipping.dto.PincodeServiceability;
++import com.example.demo.shipping.engine.PincodeFormat;
++import com.example.demo.shipping.service.PincodeServiceabilityService;
++import io.swagger.v3.oas.annotations.Operation;
++import io.swagger.v3.oas.annotations.tags.Tag;
++import jakarta.validation.Valid;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/api/shipping")
++@Tag(name = "Shipping - PIN code serviceability")
++public class PincodeController {
++
++    private final PincodeServiceabilityService service;
++
++    public PincodeController(PincodeServiceabilityService service) {
++        this.service = service;
++    }
++
++    @PostMapping("/check-pincode")
++    @Operation(summary = "Validate a PIN code and return serviceability, COD/prepaid/reverse-pickup availability and ETA")
++    public PincodeServiceability checkPincode(@Valid @RequestBody PincodeCheckRequest request) {
++        return service.check(PincodeFormat.require(request.pincode(), "pincode"));
++    }
++
++    @GetMapping("/serviceability/{pincode}")
++    @Operation(summary = "Serviceability for a PIN code (same data as check-pincode)")
++    public PincodeServiceability serviceability(@PathVariable String pincode) {
++        return service.check(PincodeFormat.require(pincode, "pincode"));
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/controller/ShippingExceptionHandler.java b/src/main/java/com/example/demo/shipping/controller/ShippingExceptionHandler.java
+new file mode 100644
+index 0000000..636e501
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/controller/ShippingExceptionHandler.java
+@@ -0,0 +1,24 @@
++package com.example.demo.shipping.controller;
++
++import com.example.demo.shipping.engine.ShippingValidationException;
++import java.util.LinkedHashMap;
++import java.util.Map;
++import org.springframework.core.Ordered;
++import org.springframework.core.annotation.Order;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.ExceptionHandler;
++import org.springframework.web.bind.annotation.RestControllerAdvice;
++
++@RestControllerAdvice(basePackages = "com.example.demo.shipping")
++@Order(Ordered.HIGHEST_PRECEDENCE)
++public class ShippingExceptionHandler {
++
++    @ExceptionHandler(ShippingValidationException.class)
++    public ResponseEntity<Map<String, String>> handleValidation(ShippingValidationException ex) {
++        Map<String, String> body = new LinkedHashMap<>();
++        body.put("error", "ValidationError");
++        body.put("message", ex.getMessage());
++        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/dto/PincodeCheckRequest.java b/src/main/java/com/example/demo/shipping/dto/PincodeCheckRequest.java
+new file mode 100644
+index 0000000..b32c8c6
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/dto/PincodeCheckRequest.java
+@@ -0,0 +1,7 @@
++package com.example.demo.shipping.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Pattern;
++
++public record PincodeCheckRequest(
++        @NotBlank @Pattern(regexp = "^[1-9][0-9]{5}$", message = "must be a valid 6-digit Indian PIN code") String pincode) {}
+diff --git a/src/main/java/com/example/demo/shipping/dto/PincodeImportResult.java b/src/main/java/com/example/demo/shipping/dto/PincodeImportResult.java
+new file mode 100644
+index 0000000..f3af9a8
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/dto/PincodeImportResult.java
+@@ -0,0 +1,8 @@
++package com.example.demo.shipping.dto;
++
++import java.util.List;
++
++public record PincodeImportResult(int totalRows, int inserted, int updated, int skipped,
++                                  boolean dryRun, boolean applied, List<RowError> errors) {
++    public record RowError(int row, String pincode, String message) {}
++}
+diff --git a/src/main/java/com/example/demo/shipping/dto/PincodeServiceability.java b/src/main/java/com/example/demo/shipping/dto/PincodeServiceability.java
+new file mode 100644
+index 0000000..2e6bd68
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/dto/PincodeServiceability.java
+@@ -0,0 +1,39 @@
++package com.example.demo.shipping.dto;
++
++import java.io.Serializable;
++import java.time.Instant;
++import java.util.List;
++
++/**
++ * Serviceability answer for one delivery PIN code. Serializable so it can be cached in Redis or Caffeine.
++ * estimatedDaysMin/Max describe the FASTEST serviceable courier (best case min, that courier's worst case max).
++ */
++public record PincodeServiceability(
++        String pincode,
++        Status status,
++        boolean deliverable,
++        String message,
++        LocationInfo location,
++        boolean prepaidAvailable,
++        boolean codAvailable,
++        boolean reversePickupAvailable,
++        Integer estimatedDaysMin,
++        Integer estimatedDaysMax,
++        List<CourierOption> couriers,
++        Instant checkedAt) implements Serializable {
++
++    public enum Status {
++        DELIVERY_AVAILABLE,
++        DELIVERY_UNAVAILABLE,
++        COD_UNAVAILABLE_PREPAID_AVAILABLE,
++        TEMPORARY_DISRUPTION,
++        COURIER_SERVICE_UNAVAILABLE
++    }
++
++    public record LocationInfo(String city, String district, String state, String region, String zoneCode,
++                               boolean metro, boolean remote) implements Serializable {}
++
++    public record CourierOption(String courierCode, String courierName, boolean prepaid, boolean cod,
++                                boolean reversePickup, Integer estDaysMin, Integer estDaysMax,
++                                String source) implements Serializable {}
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/ChargeLine.java b/src/main/java/com/example/demo/shipping/engine/ChargeLine.java
+new file mode 100644
+index 0000000..3cb7e8d
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/ChargeLine.java
+@@ -0,0 +1,6 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++
++/** One line of the stored calculation breakdown. Discounts are negative amounts. */
++public record ChargeLine(String code, String label, BigDecimal amount) {}
+diff --git a/src/main/java/com/example/demo/shipping/engine/ChargeableWeight.java b/src/main/java/com/example/demo/shipping/engine/ChargeableWeight.java
+new file mode 100644
+index 0000000..498af16
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/ChargeableWeight.java
+@@ -0,0 +1,5 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++
++public record ChargeableWeight(BigDecimal actualKg, BigDecimal volumetricKg, BigDecimal chargeableKg, int volumetricDivisor) {}
+diff --git a/src/main/java/com/example/demo/shipping/engine/ChargeableWeightCalculator.java b/src/main/java/com/example/demo/shipping/engine/ChargeableWeightCalculator.java
+new file mode 100644
+index 0000000..7c84424
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/ChargeableWeightCalculator.java
+@@ -0,0 +1,34 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++import java.math.RoundingMode;
++import java.util.List;
++
++/**
++ * Volumetric weight (kg) = (L x W x H in cm) / divisor, per unit, summed over quantity.
++ * Chargeable = max(actual, volumetric), then raised to the minimum and rounded UP to the courier's step.
++ */
++public final class ChargeableWeightCalculator {
++    private ChargeableWeightCalculator() {}
++
++    public static ChargeableWeight calculate(List<Parcel> parcels, int divisor, BigDecimal roundingStepKg, BigDecimal minChargeableKg) {
++        if (parcels == null || parcels.isEmpty()) throw new ShippingValidationException("At least one item is required to calculate shipping");
++        if (divisor <= 0) throw new ShippingValidationException("Volumetric divisor must be positive");
++        BigDecimal actual = BigDecimal.ZERO;
++        BigDecimal volumetric = BigDecimal.ZERO;
++        BigDecimal div = BigDecimal.valueOf(divisor);
++        for (Parcel p : parcels) {
++            BigDecimal qty = BigDecimal.valueOf(p.quantity());
++            actual = actual.add(p.weightKg().multiply(qty));
++            BigDecimal unitVol = p.lengthCm().multiply(p.widthCm()).multiply(p.heightCm()).divide(div, 6, RoundingMode.HALF_UP);
++            volumetric = volumetric.add(unitVol.multiply(qty));
++        }
++        BigDecimal chargeable = actual.max(volumetric);
++        if (minChargeableKg != null) chargeable = chargeable.max(minChargeableKg);
++        // round UP to the next courier step (e.g. 2.1kg with 0.5kg step -> 2.5kg)
++        chargeable = chargeable.divide(roundingStepKg, 0, RoundingMode.CEILING).multiply(roundingStepKg);
++        return new ChargeableWeight(scale3(actual), scale3(volumetric), scale3(chargeable), divisor);
++    }
++
++    private static BigDecimal scale3(BigDecimal v) { return v.setScale(3, RoundingMode.HALF_UP); }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/FreeShippingContext.java b/src/main/java/com/example/demo/shipping/engine/FreeShippingContext.java
+new file mode 100644
+index 0000000..4458b86
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/FreeShippingContext.java
+@@ -0,0 +1,14 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++import java.time.Instant;
++import java.util.List;
++
++/** Everything the evaluator needs. `items` carries product id + category for each cart line. */
++public record FreeShippingContext(
++        BigDecimal cartSubtotal, BigDecimal discountAmount,
++        List<Item> items, String deliveryPincode, String zoneCode,
++        PaymentMethod paymentMethod, String promoCode, String membershipTier, Instant now) {
++
++    public record Item(String productId, String category) {}
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/FreeShippingDecision.java b/src/main/java/com/example/demo/shipping/engine/FreeShippingDecision.java
+new file mode 100644
+index 0000000..be259e4
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/FreeShippingDecision.java
+@@ -0,0 +1,5 @@
++package com.example.demo.shipping.engine;
++
++public record FreeShippingDecision(boolean eligible, String ruleId, String ruleName, boolean waiveCodCharge) {
++    public static final FreeShippingDecision NONE = new FreeShippingDecision(false, null, null, false);
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/FreeShippingEvaluator.java b/src/main/java/com/example/demo/shipping/engine/FreeShippingEvaluator.java
+new file mode 100644
+index 0000000..bc9eb09
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/FreeShippingEvaluator.java
+@@ -0,0 +1,45 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++import java.util.Comparator;
++import java.util.List;
++import java.util.Set;
++
++/**
++ * Picks the highest-priority (lowest number) matching rule. Cart-value thresholds are compared against the
++ * subtotal AFTER discounts unless a rule is configured for BEFORE_DISCOUNT.
++ * Product/category rules require ALL cart items to qualify (a mixed cart is not shipped free).
++ */
++public final class FreeShippingEvaluator {
++    private FreeShippingEvaluator() {}
++
++    public static FreeShippingDecision evaluate(List<FreeShippingRule> rules, FreeShippingContext ctx) {
++        return rules.stream()
++                .filter(FreeShippingRule::active)
++                .filter(r -> r.validFrom() == null || !ctx.now().isBefore(r.validFrom()))
++                .filter(r -> r.validTo() == null || ctx.now().isBefore(r.validTo()))
++                .filter(r -> !r.prepaidOnly() || ctx.paymentMethod() == PaymentMethod.PREPAID)
++                .filter(r -> matches(r, ctx))
++                .min(Comparator.comparingInt(FreeShippingRule::priority))
++                .map(r -> new FreeShippingDecision(true, r.id(), r.name(), r.waiveCodCharge()))
++                .orElse(FreeShippingDecision.NONE);
++    }
++
++    private static boolean matches(FreeShippingRule r, FreeShippingContext c) {
++        return switch (r.type()) {
++            case CART_VALUE -> {
++                if (r.thresholdAmount() == null) yield false;
++                BigDecimal basis = r.thresholdAfterDiscount() ? c.cartSubtotal().subtract(c.discountAmount()) : c.cartSubtotal();
++                yield basis.compareTo(r.thresholdAmount()) >= 0;
++            }
++            case PRODUCT -> !c.items().isEmpty() && c.items().stream().allMatch(i -> in(r.productIds(), i.productId()));
++            case CATEGORY -> !c.items().isEmpty() && c.items().stream().allMatch(i -> in(r.categories(), i.category()));
++            case PINCODE -> in(r.pincodes(), c.deliveryPincode());
++            case ZONE -> in(r.zoneCodes(), c.zoneCode());
++            case PROMOTION -> r.promoCode() != null && r.promoCode().equalsIgnoreCase(c.promoCode());
++            case MEMBERSHIP -> r.membershipTier() != null && r.membershipTier().equalsIgnoreCase(c.membershipTier());
++        };
++    }
++
++    private static boolean in(Set<String> set, String v) { return v != null && set != null && set.contains(v); }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/FreeShippingRule.java b/src/main/java/com/example/demo/shipping/engine/FreeShippingRule.java
+new file mode 100644
+index 0000000..5aaa32c
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/FreeShippingRule.java
+@@ -0,0 +1,16 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++import java.time.Instant;
++import java.util.Set;
++
++public record FreeShippingRule(
++        String id, String name, Type type,
++        BigDecimal thresholdAmount, boolean thresholdAfterDiscount,
++        boolean prepaidOnly, boolean waiveCodCharge,
++        Set<String> productIds, Set<String> categories, Set<String> pincodes, Set<String> zoneCodes,
++        String promoCode, String membershipTier,
++        int priority, Instant validFrom, Instant validTo, boolean active) {
++
++    public enum Type { CART_VALUE, PRODUCT, CATEGORY, PINCODE, ZONE, PROMOTION, MEMBERSHIP }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/GstMode.java b/src/main/java/com/example/demo/shipping/engine/GstMode.java
+new file mode 100644
+index 0000000..3bd4e71
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/GstMode.java
+@@ -0,0 +1,4 @@
++package com.example.demo.shipping.engine;
++
++/** EXCLUSIVE: GST added on top. INCLUSIVE: configured charges already contain GST (it is extracted for display). NONE: not applied. */
++public enum GstMode { EXCLUSIVE, INCLUSIVE, NONE }
+diff --git a/src/main/java/com/example/demo/shipping/engine/Parcel.java b/src/main/java/com/example/demo/shipping/engine/Parcel.java
+new file mode 100644
+index 0000000..3157659
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/Parcel.java
+@@ -0,0 +1,16 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++
++/** One product line: per-unit weight (kg), per-unit dimensions (cm) and quantity. */
++public record Parcel(String sku, BigDecimal weightKg, BigDecimal lengthCm, BigDecimal widthCm, BigDecimal heightCm, int quantity) {
++    public Parcel {
++        if (weightKg == null || weightKg.signum() <= 0) throw new ShippingValidationException("Weight must be greater than 0 for SKU " + sku);
++        if (weightKg.compareTo(new BigDecimal("1000")) > 0) throw new ShippingValidationException("Weight is unrealistically large for SKU " + sku);
++        for (BigDecimal d : new BigDecimal[]{lengthCm, widthCm, heightCm}) {
++            if (d == null || d.signum() <= 0) throw new ShippingValidationException("Length, width and height (cm) must be greater than 0 for SKU " + sku);
++            if (d.compareTo(new BigDecimal("1000")) > 0) throw new ShippingValidationException("Dimension is unrealistically large for SKU " + sku);
++        }
++        if (quantity < 1 || quantity > 10_000) throw new ShippingValidationException("Quantity must be between 1 and 10000 for SKU " + sku);
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/PaymentMethod.java b/src/main/java/com/example/demo/shipping/engine/PaymentMethod.java
+new file mode 100644
+index 0000000..a8768ed
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/PaymentMethod.java
+@@ -0,0 +1,3 @@
++package com.example.demo.shipping.engine;
++
++public enum PaymentMethod { PREPAID, COD }
+diff --git a/src/main/java/com/example/demo/shipping/engine/PincodeFormat.java b/src/main/java/com/example/demo/shipping/engine/PincodeFormat.java
+new file mode 100644
+index 0000000..e27d471
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/PincodeFormat.java
+@@ -0,0 +1,17 @@
++package com.example.demo.shipping.engine;
++
++import java.util.regex.Pattern;
++
++/** Indian PIN codes are exactly 6 digits and never start with 0. */
++public final class PincodeFormat {
++    private static final Pattern PIN = Pattern.compile("^[1-9][0-9]{5}$");
++    private PincodeFormat() {}
++
++    public static boolean isValid(String pin) { return pin != null && PIN.matcher(pin).matches(); }
++
++    public static String require(String pin, String field) {
++        String p = pin == null ? null : pin.trim();
++        if (!isValid(p)) throw new ShippingValidationException(field + " must be a valid 6-digit Indian PIN code");
++        return p;
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/RateCard.java b/src/main/java/com/example/demo/shipping/engine/RateCard.java
+new file mode 100644
+index 0000000..a441578
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/RateCard.java
+@@ -0,0 +1,28 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++import java.util.List;
++
++/** All pricing inputs for one (zone, method, courier) combination. Loaded from the database - never hardcoded. */
++public record RateCard(
++        String id,
++        List<WeightSlab> slabs,
++        BigDecimal minShippingCharge,
++        BigDecimal codFixedCharge,
++        BigDecimal codPercent,
++        BigDecimal fuelSurchargePercent,
++        BigDecimal remoteAreaSurcharge,
++        BigDecimal handlingFee,
++        BigDecimal gstPercent,
++        GstMode gstMode,
++        int volumetricDivisor,
++        BigDecimal roundingStepKg,
++        BigDecimal minChargeableKg) {
++
++    public RateCard {
++        if (slabs == null || slabs.isEmpty()) throw new ShippingValidationException("Rate card " + id + " has no weight slabs configured");
++        if (volumetricDivisor <= 0) throw new ShippingValidationException("Volumetric divisor must be positive");
++        if (roundingStepKg == null || roundingStepKg.signum() <= 0) throw new ShippingValidationException("Rounding step must be positive");
++        slabs = List.copyOf(slabs);
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/ShippingChargeCalculator.java b/src/main/java/com/example/demo/shipping/engine/ShippingChargeCalculator.java
+new file mode 100644
+index 0000000..7382ce1
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/ShippingChargeCalculator.java
+@@ -0,0 +1,93 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++import java.math.RoundingMode;
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Pure, deterministic shipping charge calculation:
++ *
++ *   Final = Base + Additional weight + Fuel surcharge + COD + Remote surcharge + Handling
++ *           (floored at the minimum shipping charge) - Shipping discount, then GST per configured mode.
++ *
++ * Every number comes from the RateCard / FreeShippingDecision passed in. Nothing is hardcoded here.
++ */
++public final class ShippingChargeCalculator {
++    private static final BigDecimal HUNDRED = new BigDecimal("100");
++    private ShippingChargeCalculator() {}
++
++    public static ShippingQuote calculate(RateCard rate, List<Parcel> parcels, PaymentMethod payment,
++                                          BigDecimal orderValue, boolean remoteArea, FreeShippingDecision free,
++                                          String priceSource, boolean estimated) {
++        if (orderValue == null || orderValue.signum() < 0) throw new ShippingValidationException("Order value must not be negative");
++        ChargeableWeight w = ChargeableWeightCalculator.calculate(parcels, rate.volumetricDivisor(), rate.roundingStepKg(), rate.minChargeableKg());
++
++        WeightSlab slab = rate.slabs().stream().filter(s -> s.contains(w.chargeableKg())).findFirst()
++                .orElseThrow(() -> new ShippingValidationException("No weight slab configured for " + w.chargeableKg() + " kg"));
++
++        List<ChargeLine> lines = new ArrayList<>();
++        BigDecimal base = money(slab.charge());
++        lines.add(new ChargeLine("BASE", "Base shipping rate", base));
++
++        BigDecimal additional = BigDecimal.ZERO;
++        if (slab.additionalStepKg() != null && slab.additionalStepKg().signum() > 0) {
++            BigDecimal extra = w.chargeableKg().subtract(slab.fromKg());
++            BigDecimal steps = extra.divide(slab.additionalStepKg(), 0, RoundingMode.CEILING);
++            additional = money(steps.multiply(slab.additionalStepCharge()));
++            if (additional.signum() > 0) lines.add(new ChargeLine("ADDITIONAL_WEIGHT", "Additional weight charges", additional));
++        }
++        BigDecimal freight = base.add(additional);
++
++        BigDecimal fuel = money(freight.multiply(rate.fuelSurchargePercent()).divide(HUNDRED, 6, RoundingMode.HALF_UP));
++        if (fuel.signum() > 0) lines.add(new ChargeLine("FUEL", "Fuel surcharge", fuel));
++
++        BigDecimal cod = BigDecimal.ZERO;
++        if (payment == PaymentMethod.COD) {
++            BigDecimal pct = orderValue.multiply(rate.codPercent()).divide(HUNDRED, 6, RoundingMode.HALF_UP);
++            cod = money(rate.codFixedCharge().max(pct));   // greater of fixed fee or % of order value
++            if (cod.signum() > 0) lines.add(new ChargeLine("COD", "COD handling charge", cod));
++        }
++
++        BigDecimal remote = remoteArea ? money(rate.remoteAreaSurcharge()) : BigDecimal.ZERO;
++        if (remote.signum() > 0) lines.add(new ChargeLine("REMOTE", "Remote area surcharge", remote));
++
++        BigDecimal handling = money(rate.handlingFee());
++        if (handling.signum() > 0) lines.add(new ChargeLine("HANDLING", "Additional handling fee", handling));
++
++        BigDecimal subtotal = freight.add(fuel).add(cod).add(remote).add(handling);
++        BigDecimal minCharge = money(rate.minShippingCharge());
++        if (subtotal.compareTo(minCharge) < 0) {
++            BigDecimal topUp = minCharge.subtract(subtotal);
++            lines.add(new ChargeLine("MIN_CHARGE_ADJUSTMENT", "Minimum shipping charge adjustment", topUp));
++            subtotal = minCharge;
++        }
++
++        // Free shipping waives everything except COD handling (unless the rule says otherwise).
++        BigDecimal discount = BigDecimal.ZERO;
++        String ruleName = null;
++        if (free != null && free.eligible()) {
++            BigDecimal waivable = free.waiveCodCharge() ? subtotal : subtotal.subtract(cod);
++            discount = waivable.max(BigDecimal.ZERO);
++            ruleName = free.ruleName();
++            if (discount.signum() > 0) lines.add(new ChargeLine("FREE_SHIPPING", "Free shipping (" + ruleName + ")", discount.negate()));
++        }
++
++        BigDecimal taxable = subtotal.subtract(discount);
++        BigDecimal gst = BigDecimal.ZERO;
++        BigDecimal total = taxable;
++        GstMode mode = rate.gstMode() == null ? GstMode.NONE : rate.gstMode();
++        BigDecimal pct = rate.gstPercent() == null ? BigDecimal.ZERO : rate.gstPercent();
++        if (mode == GstMode.EXCLUSIVE && pct.signum() > 0) {
++            gst = money(taxable.multiply(pct).divide(HUNDRED, 6, RoundingMode.HALF_UP));
++            total = taxable.add(gst);
++            if (gst.signum() > 0) lines.add(new ChargeLine("GST", "GST @ " + pct.stripTrailingZeros().toPlainString() + "%", gst));
++        } else if (mode == GstMode.INCLUSIVE && pct.signum() > 0) {
++            BigDecimal net = taxable.divide(BigDecimal.ONE.add(pct.divide(HUNDRED, 8, RoundingMode.HALF_UP)), 6, RoundingMode.HALF_UP);
++            gst = money(taxable.subtract(net));   // informational: already inside the total
++        }
++        return new ShippingQuote(w, List.copyOf(lines), subtotal, discount, taxable, gst, money(total), mode, ruleName, priceSource, estimated);
++    }
++
++    static BigDecimal money(BigDecimal v) { return v.setScale(2, RoundingMode.HALF_UP); }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/ShippingQuote.java b/src/main/java/com/example/demo/shipping/engine/ShippingQuote.java
+new file mode 100644
+index 0000000..f8e5f61
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/ShippingQuote.java
+@@ -0,0 +1,17 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++import java.util.List;
++
++public record ShippingQuote(
++        ChargeableWeight weight,
++        List<ChargeLine> lines,
++        BigDecimal subtotalBeforeDiscount,
++        BigDecimal discount,
++        BigDecimal taxableAmount,
++        BigDecimal gstAmount,
++        BigDecimal total,
++        GstMode gstMode,
++        String freeShippingRule,
++        String priceSource,   // CONFIGURED | COURIER_API | FALLBACK
++        boolean estimated) {}
+diff --git a/src/main/java/com/example/demo/shipping/engine/ShippingValidationException.java b/src/main/java/com/example/demo/shipping/engine/ShippingValidationException.java
+new file mode 100644
+index 0000000..ccc01e3
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/ShippingValidationException.java
+@@ -0,0 +1,6 @@
++package com.example.demo.shipping.engine;
++
++/** Thrown for invalid shipping input (bad PIN, weight, dimensions, rate config). Maps to HTTP 400. */
++public class ShippingValidationException extends RuntimeException {
++    public ShippingValidationException(String message) { super(message); }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/WeightSlab.java b/src/main/java/com/example/demo/shipping/engine/WeightSlab.java
+new file mode 100644
+index 0000000..b40511d
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/WeightSlab.java
+@@ -0,0 +1,14 @@
++package com.example.demo.shipping.engine;
++
++import java.math.BigDecimal;
++
++/**
++ * Covers (fromKg, toKg]. toKg == null means open-ended; if additionalStepKg is set the charge grows by
++ * additionalStepCharge for every started step beyond fromKg.
++ */
++public record WeightSlab(BigDecimal fromKg, BigDecimal toKg, BigDecimal charge,
++                         BigDecimal additionalStepKg, BigDecimal additionalStepCharge) {
++    public boolean contains(BigDecimal w) {
++        return w.compareTo(fromKg) > 0 && (toKg == null || w.compareTo(toKg) <= 0);
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/engine/ZoneResolver.java b/src/main/java/com/example/demo/shipping/engine/ZoneResolver.java
+new file mode 100644
+index 0000000..0c57acd
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/engine/ZoneResolver.java
+@@ -0,0 +1,25 @@
++package com.example.demo.shipping.engine;
++
++/**
++ * Derives the rate zone code between a pickup and a delivery location. Special zones (e.g. NORTHEAST) win,
++ * then LOCAL (same city/district), REGIONAL (same state), METRO (both metro), else NATIONAL.
++ * Zone codes correspond to rows in shipping_zones.
++ */
++public final class ZoneResolver {
++    private ZoneResolver() {}
++
++    public record Location(String pincode, String city, String district, String state, boolean metro, String specialZoneCode) {}
++
++    public static String resolve(Location pickup, Location delivery) {
++        if (delivery.specialZoneCode() != null) return delivery.specialZoneCode();
++        if (pickup.specialZoneCode() != null) return pickup.specialZoneCode();
++        if (sameText(pickup.city(), delivery.city()) || sameText(pickup.district(), delivery.district())) {
++            if (sameText(pickup.state(), delivery.state())) return "LOCAL";
++        }
++        if (sameText(pickup.state(), delivery.state())) return "REGIONAL";
++        if (pickup.metro() && delivery.metro()) return "METRO";
++        return "NATIONAL";
++    }
++
++    private static boolean sameText(String a, String b) { return a != null && b != null && a.trim().equalsIgnoreCase(b.trim()); }
++}
+diff --git a/src/main/java/com/example/demo/shipping/model/CourierPartnerEntity.java b/src/main/java/com/example/demo/shipping/model/CourierPartnerEntity.java
+new file mode 100644
+index 0000000..3d5351f
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/model/CourierPartnerEntity.java
+@@ -0,0 +1,89 @@
++package com.example.demo.shipping.model;
++
++import jakarta.persistence.*;
++import java.time.Instant;
++import java.util.UUID;
++
++@Entity
++@Table(name = "courier_partners")
++public class CourierPartnerEntity {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.UUID)
++    @Column(name = "id")
++    private UUID id;
++
++    @Column(name = "code", nullable = false, unique = true)
++    private String code;
++
++    @Column(name = "name", nullable = false)
++    private String name;
++
++    @Column(name = "enabled", nullable = false)
++    private boolean enabled;
++
++    @Column(name = "api_enabled", nullable = false)
++    private boolean apiEnabled;
++
++    @Column(name = "priority", nullable = false)
++    private int priority;
++
++    @Column(name = "volumetric_divisor", nullable = false)
++    private int volumetricDivisor;
++
++    @Column(name = "api_base_url")
++    private String apiBaseUrl;
++
++    @Column(name = "credentials_encrypted", columnDefinition = "text")
++    private String credentialsEncrypted;
++
++    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
++    @Column(name = "config")
++    private java.util.Map<String, Object> config;
++
++    @Column(name = "created_at", nullable = false, updatable = false)
++    private Instant createdAt;
++
++    @Column(name = "updated_at", nullable = false)
++    private Instant updatedAt;
++
++    @Column(name = "deleted_at")
++    private Instant deletedAt;
++
++    @PrePersist
++    void onCreate() {
++        Instant now = Instant.now();
++        if (createdAt == null) createdAt = now;
++        if (updatedAt == null) updatedAt = now;
++    }
++
++    @PreUpdate
++    void onUpdate() { updatedAt = Instant.now(); }
++
++    public UUID getId() { return id; }
++    public void setId(UUID id) { this.id = id; }
++    public String getCode() { return code; }
++    public void setCode(String code) { this.code = code; }
++    public String getName() { return name; }
++    public void setName(String name) { this.name = name; }
++    public boolean isEnabled() { return enabled; }
++    public void setEnabled(boolean enabled) { this.enabled = enabled; }
++    public boolean isApiEnabled() { return apiEnabled; }
++    public void setApiEnabled(boolean apiEnabled) { this.apiEnabled = apiEnabled; }
++    public int getPriority() { return priority; }
++    public void setPriority(int priority) { this.priority = priority; }
++    public int getVolumetricDivisor() { return volumetricDivisor; }
++    public void setVolumetricDivisor(int volumetricDivisor) { this.volumetricDivisor = volumetricDivisor; }
++    public String getApiBaseUrl() { return apiBaseUrl; }
++    public void setApiBaseUrl(String apiBaseUrl) { this.apiBaseUrl = apiBaseUrl; }
++    public String getCredentialsEncrypted() { return credentialsEncrypted; }
++    public void setCredentialsEncrypted(String credentialsEncrypted) { this.credentialsEncrypted = credentialsEncrypted; }
++    public java.util.Map<String, Object> getConfig() { return config; }
++    public void setConfig(java.util.Map<String, Object> config) { this.config = config; }
++    public Instant getCreatedAt() { return createdAt; }
++    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
++    public Instant getUpdatedAt() { return updatedAt; }
++    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
++    public Instant getDeletedAt() { return deletedAt; }
++    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
++}
+diff --git a/src/main/java/com/example/demo/shipping/model/CourierServiceabilityEntity.java b/src/main/java/com/example/demo/shipping/model/CourierServiceabilityEntity.java
+new file mode 100644
+index 0000000..91924ed
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/model/CourierServiceabilityEntity.java
+@@ -0,0 +1,98 @@
++package com.example.demo.shipping.model;
++
++import jakarta.persistence.*;
++import java.time.Instant;
++import java.util.UUID;
++
++@Entity
++@Table(name = "courier_serviceability")
++public class CourierServiceabilityEntity {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.UUID)
++    @Column(name = "id")
++    private UUID id;
++
++    @Column(name = "courier_id", nullable = false)
++    private UUID courierId;
++
++    @Column(name = "pincode", nullable = false, columnDefinition = "char(6)")
++    private String pincode;
++
++    @Column(name = "delivery_prepaid", nullable = false)
++    private boolean deliveryPrepaid;
++
++    @Column(name = "delivery_cod", nullable = false)
++    private boolean deliveryCod;
++
++    @Column(name = "reverse_pickup", nullable = false)
++    private boolean reversePickup;
++
++    @Column(name = "pickup", nullable = false)
++    private boolean pickup;
++
++    @Column(name = "est_days_min")
++    private Integer estDaysMin;
++
++    @Column(name = "est_days_max")
++    private Integer estDaysMax;
++
++    @Column(name = "source", nullable = false)
++    private String source;
++
++    @Column(name = "active", nullable = false)
++    private boolean active;
++
++    @Column(name = "disruption_until")
++    private Instant disruptionUntil;
++
++    @Column(name = "last_verified_at")
++    private Instant lastVerifiedAt;
++
++    @Column(name = "created_at", nullable = false, updatable = false)
++    private Instant createdAt;
++
++    @Column(name = "updated_at", nullable = false)
++    private Instant updatedAt;
++
++    @PrePersist
++    void onCreate() {
++        Instant now = Instant.now();
++        if (createdAt == null) createdAt = now;
++        if (updatedAt == null) updatedAt = now;
++    }
++
++    @PreUpdate
++    void onUpdate() { updatedAt = Instant.now(); }
++
++    public UUID getId() { return id; }
++    public void setId(UUID id) { this.id = id; }
++    public UUID getCourierId() { return courierId; }
++    public void setCourierId(UUID courierId) { this.courierId = courierId; }
++    public String getPincode() { return pincode; }
++    public void setPincode(String pincode) { this.pincode = pincode; }
++    public boolean isDeliveryPrepaid() { return deliveryPrepaid; }
++    public void setDeliveryPrepaid(boolean deliveryPrepaid) { this.deliveryPrepaid = deliveryPrepaid; }
++    public boolean isDeliveryCod() { return deliveryCod; }
++    public void setDeliveryCod(boolean deliveryCod) { this.deliveryCod = deliveryCod; }
++    public boolean isReversePickup() { return reversePickup; }
++    public void setReversePickup(boolean reversePickup) { this.reversePickup = reversePickup; }
++    public boolean isPickup() { return pickup; }
++    public void setPickup(boolean pickup) { this.pickup = pickup; }
++    public Integer getEstDaysMin() { return estDaysMin; }
++    public void setEstDaysMin(Integer estDaysMin) { this.estDaysMin = estDaysMin; }
++    public Integer getEstDaysMax() { return estDaysMax; }
++    public void setEstDaysMax(Integer estDaysMax) { this.estDaysMax = estDaysMax; }
++    public String getSource() { return source; }
++    public void setSource(String source) { this.source = source; }
++    public boolean isActive() { return active; }
++    public void setActive(boolean active) { this.active = active; }
++    public Instant getDisruptionUntil() { return disruptionUntil; }
++    public void setDisruptionUntil(Instant disruptionUntil) { this.disruptionUntil = disruptionUntil; }
++    public Instant getLastVerifiedAt() { return lastVerifiedAt; }
++    public void setLastVerifiedAt(Instant lastVerifiedAt) { this.lastVerifiedAt = lastVerifiedAt; }
++    public Instant getCreatedAt() { return createdAt; }
++    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
++    public Instant getUpdatedAt() { return updatedAt; }
++    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
++}
+diff --git a/src/main/java/com/example/demo/shipping/model/ShippingAuditLogEntity.java b/src/main/java/com/example/demo/shipping/model/ShippingAuditLogEntity.java
+new file mode 100644
+index 0000000..3ee600b
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/model/ShippingAuditLogEntity.java
+@@ -0,0 +1,61 @@
++package com.example.demo.shipping.model;
++
++import jakarta.persistence.*;
++import java.time.Instant;
++import java.util.UUID;
++
++@Entity
++@Table(name = "shipping_audit_log")
++public class ShippingAuditLogEntity {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.UUID)
++    @Column(name = "id")
++    private UUID id;
++
++    @Column(name = "entity_type", nullable = false)
++    private String entityType;
++
++    @Column(name = "entity_id", columnDefinition = "text")
++    private String entityId;
++
++    @Column(name = "action", nullable = false)
++    private String action;
++
++    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
++    @Column(name = "old_value")
++    private java.util.Map<String, Object> oldValue;
++
++    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
++    @Column(name = "new_value")
++    private java.util.Map<String, Object> newValue;
++
++    @Column(name = "actor", nullable = false)
++    private String actor;
++
++    @Column(name = "created_at", nullable = false, updatable = false)
++    private Instant createdAt;
++
++    @PrePersist
++    void onCreate() {
++        Instant now = Instant.now();
++        if (createdAt == null) createdAt = now;
++    }
++
++    public UUID getId() { return id; }
++    public void setId(UUID id) { this.id = id; }
++    public String getEntityType() { return entityType; }
++    public void setEntityType(String entityType) { this.entityType = entityType; }
++    public String getEntityId() { return entityId; }
++    public void setEntityId(String entityId) { this.entityId = entityId; }
++    public String getAction() { return action; }
++    public void setAction(String action) { this.action = action; }
++    public java.util.Map<String, Object> getOldValue() { return oldValue; }
++    public void setOldValue(java.util.Map<String, Object> oldValue) { this.oldValue = oldValue; }
++    public java.util.Map<String, Object> getNewValue() { return newValue; }
++    public void setNewValue(java.util.Map<String, Object> newValue) { this.newValue = newValue; }
++    public String getActor() { return actor; }
++    public void setActor(String actor) { this.actor = actor; }
++    public Instant getCreatedAt() { return createdAt; }
++    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
++}
+diff --git a/src/main/java/com/example/demo/shipping/model/ShippingPincodeEntity.java b/src/main/java/com/example/demo/shipping/model/ShippingPincodeEntity.java
+new file mode 100644
+index 0000000..bf1f3fa
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/model/ShippingPincodeEntity.java
+@@ -0,0 +1,98 @@
++package com.example.demo.shipping.model;
++
++import jakarta.persistence.*;
++import java.time.Instant;
++import java.util.UUID;
++
++@Entity
++@Table(name = "shipping_pincodes")
++public class ShippingPincodeEntity {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.UUID)
++    @Column(name = "id")
++    private UUID id;
++
++    @Column(name = "pincode", nullable = false, unique = true, columnDefinition = "char(6)")
++    private String pincode;
++
++    @Column(name = "city")
++    private String city;
++
++    @Column(name = "district")
++    private String district;
++
++    @Column(name = "state", nullable = false)
++    private String state;
++
++    @Column(name = "region")
++    private String region;
++
++    @Column(name = "zone_id")
++    private UUID zoneId;
++
++    @Column(name = "is_metro", nullable = false)
++    private boolean metro;
++
++    @Column(name = "is_remote", nullable = false)
++    private boolean remote;
++
++    @Column(name = "active", nullable = false)
++    private boolean active;
++
++    @Column(name = "disruption_until")
++    private Instant disruptionUntil;
++
++    @Column(name = "disruption_note", columnDefinition = "text")
++    private String disruptionNote;
++
++    @Column(name = "created_at", nullable = false, updatable = false)
++    private Instant createdAt;
++
++    @Column(name = "updated_at", nullable = false)
++    private Instant updatedAt;
++
++    @Column(name = "deleted_at")
++    private Instant deletedAt;
++
++    @PrePersist
++    void onCreate() {
++        Instant now = Instant.now();
++        if (createdAt == null) createdAt = now;
++        if (updatedAt == null) updatedAt = now;
++    }
++
++    @PreUpdate
++    void onUpdate() { updatedAt = Instant.now(); }
++
++    public UUID getId() { return id; }
++    public void setId(UUID id) { this.id = id; }
++    public String getPincode() { return pincode; }
++    public void setPincode(String pincode) { this.pincode = pincode; }
++    public String getCity() { return city; }
++    public void setCity(String city) { this.city = city; }
++    public String getDistrict() { return district; }
++    public void setDistrict(String district) { this.district = district; }
++    public String getState() { return state; }
++    public void setState(String state) { this.state = state; }
++    public String getRegion() { return region; }
++    public void setRegion(String region) { this.region = region; }
++    public UUID getZoneId() { return zoneId; }
++    public void setZoneId(UUID zoneId) { this.zoneId = zoneId; }
++    public boolean isMetro() { return metro; }
++    public void setMetro(boolean metro) { this.metro = metro; }
++    public boolean isRemote() { return remote; }
++    public void setRemote(boolean remote) { this.remote = remote; }
++    public boolean isActive() { return active; }
++    public void setActive(boolean active) { this.active = active; }
++    public Instant getDisruptionUntil() { return disruptionUntil; }
++    public void setDisruptionUntil(Instant disruptionUntil) { this.disruptionUntil = disruptionUntil; }
++    public String getDisruptionNote() { return disruptionNote; }
++    public void setDisruptionNote(String disruptionNote) { this.disruptionNote = disruptionNote; }
++    public Instant getCreatedAt() { return createdAt; }
++    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
++    public Instant getUpdatedAt() { return updatedAt; }
++    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
++    public Instant getDeletedAt() { return deletedAt; }
++    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
++}
+diff --git a/src/main/java/com/example/demo/shipping/model/ShippingZoneEntity.java b/src/main/java/com/example/demo/shipping/model/ShippingZoneEntity.java
+new file mode 100644
+index 0000000..a763ba4
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/model/ShippingZoneEntity.java
+@@ -0,0 +1,68 @@
++package com.example.demo.shipping.model;
++
++import jakarta.persistence.*;
++import java.time.Instant;
++import java.util.UUID;
++
++@Entity
++@Table(name = "shipping_zones")
++public class ShippingZoneEntity {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.UUID)
++    @Column(name = "id")
++    private UUID id;
++
++    @Column(name = "code", nullable = false, unique = true)
++    private String code;
++
++    @Column(name = "name", nullable = false)
++    private String name;
++
++    @Column(name = "zone_type", nullable = false)
++    private String zoneType;
++
++    @Column(name = "description", columnDefinition = "text")
++    private String description;
++
++    @Column(name = "active", nullable = false)
++    private boolean active;
++
++    @Column(name = "created_at", nullable = false, updatable = false)
++    private Instant createdAt;
++
++    @Column(name = "updated_at", nullable = false)
++    private Instant updatedAt;
++
++    @Column(name = "deleted_at")
++    private Instant deletedAt;
++
++    @PrePersist
++    void onCreate() {
++        Instant now = Instant.now();
++        if (createdAt == null) createdAt = now;
++        if (updatedAt == null) updatedAt = now;
++    }
++
++    @PreUpdate
++    void onUpdate() { updatedAt = Instant.now(); }
++
++    public UUID getId() { return id; }
++    public void setId(UUID id) { this.id = id; }
++    public String getCode() { return code; }
++    public void setCode(String code) { this.code = code; }
++    public String getName() { return name; }
++    public void setName(String name) { this.name = name; }
++    public String getZoneType() { return zoneType; }
++    public void setZoneType(String zoneType) { this.zoneType = zoneType; }
++    public String getDescription() { return description; }
++    public void setDescription(String description) { this.description = description; }
++    public boolean isActive() { return active; }
++    public void setActive(boolean active) { this.active = active; }
++    public Instant getCreatedAt() { return createdAt; }
++    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
++    public Instant getUpdatedAt() { return updatedAt; }
++    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
++    public Instant getDeletedAt() { return deletedAt; }
++    public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
++}
+diff --git a/src/main/java/com/example/demo/shipping/repository/CourierPartnerRepository.java b/src/main/java/com/example/demo/shipping/repository/CourierPartnerRepository.java
+new file mode 100644
+index 0000000..ad3c178
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/repository/CourierPartnerRepository.java
+@@ -0,0 +1,12 @@
++package com.example.demo.shipping.repository;
++
++import com.example.demo.shipping.model.CourierPartnerEntity;
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface CourierPartnerRepository extends JpaRepository<CourierPartnerEntity, UUID> {
++    List<CourierPartnerEntity> findByEnabledTrueAndDeletedAtIsNullOrderByPriorityAsc();
++    Optional<CourierPartnerEntity> findByCodeAndDeletedAtIsNull(String code);
++}
+diff --git a/src/main/java/com/example/demo/shipping/repository/CourierServiceabilityRepository.java b/src/main/java/com/example/demo/shipping/repository/CourierServiceabilityRepository.java
+new file mode 100644
+index 0000000..2b53062
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/repository/CourierServiceabilityRepository.java
+@@ -0,0 +1,10 @@
++package com.example.demo.shipping.repository;
++
++import com.example.demo.shipping.model.CourierServiceabilityEntity;
++import java.util.List;
++import java.util.UUID;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface CourierServiceabilityRepository extends JpaRepository<CourierServiceabilityEntity, UUID> {
++    List<CourierServiceabilityEntity> findByPincodeAndActiveTrue(String pincode);
++}
+diff --git a/src/main/java/com/example/demo/shipping/repository/ShippingAuditLogRepository.java b/src/main/java/com/example/demo/shipping/repository/ShippingAuditLogRepository.java
+new file mode 100644
+index 0000000..46ed553
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/repository/ShippingAuditLogRepository.java
+@@ -0,0 +1,11 @@
++package com.example.demo.shipping.repository;
++
++import com.example.demo.shipping.model.ShippingAuditLogEntity;
++import java.util.UUID;
++import org.springframework.data.domain.Page;
++import org.springframework.data.domain.Pageable;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface ShippingAuditLogRepository extends JpaRepository<ShippingAuditLogEntity, UUID> {
++    Page<ShippingAuditLogEntity> findAllByOrderByCreatedAtDesc(Pageable pageable);
++}
+diff --git a/src/main/java/com/example/demo/shipping/repository/ShippingPincodeRepository.java b/src/main/java/com/example/demo/shipping/repository/ShippingPincodeRepository.java
+new file mode 100644
+index 0000000..9a1edde
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/repository/ShippingPincodeRepository.java
+@@ -0,0 +1,13 @@
++package com.example.demo.shipping.repository;
++
++import com.example.demo.shipping.model.ShippingPincodeEntity;
++import java.util.Collection;
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface ShippingPincodeRepository extends JpaRepository<ShippingPincodeEntity, UUID> {
++    Optional<ShippingPincodeEntity> findByPincodeAndDeletedAtIsNull(String pincode);
++    List<ShippingPincodeEntity> findByPincodeIn(Collection<String> pincodes);
++}
+diff --git a/src/main/java/com/example/demo/shipping/repository/ShippingZoneRepository.java b/src/main/java/com/example/demo/shipping/repository/ShippingZoneRepository.java
+new file mode 100644
+index 0000000..bef08b9
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/repository/ShippingZoneRepository.java
+@@ -0,0 +1,12 @@
++package com.example.demo.shipping.repository;
++
++import com.example.demo.shipping.model.ShippingZoneEntity;
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface ShippingZoneRepository extends JpaRepository<ShippingZoneEntity, UUID> {
++    Optional<ShippingZoneEntity> findByCodeAndDeletedAtIsNull(String code);
++    List<ShippingZoneEntity> findByDeletedAtIsNullOrderByCodeAsc();
++}
+diff --git a/src/main/java/com/example/demo/shipping/service/PincodeImportService.java b/src/main/java/com/example/demo/shipping/service/PincodeImportService.java
+new file mode 100644
+index 0000000..e8fb7f9
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/service/PincodeImportService.java
+@@ -0,0 +1,147 @@
++package com.example.demo.shipping.service;
++
++import com.example.demo.shipping.dto.PincodeImportResult;
++import com.example.demo.shipping.dto.PincodeImportResult.RowError;
++import com.example.demo.shipping.engine.PincodeFormat;
++import com.example.demo.shipping.model.ShippingPincodeEntity;
++import com.example.demo.shipping.model.ShippingZoneEntity;
++import com.example.demo.shipping.repository.ShippingPincodeRepository;
++import com.example.demo.shipping.repository.ShippingZoneRepository;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.InputStreamReader;
++import java.io.PushbackReader;
++import java.io.Reader;
++import java.nio.charset.StandardCharsets;
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import org.apache.commons.csv.CSVFormat;
++import org.apache.commons.csv.CSVParser;
++import org.apache.commons.csv.CSVRecord;
++import org.springframework.cache.Cache;
++import org.springframework.cache.CacheManager;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Bulk PIN master import (CSV). Columns: pincode,state [required]; city,district,region,zone_code,is_metro,
++ * is_remote,active [optional]. All rows are validated first; with strict=true (default) any invalid row aborts the
++ * whole import so nothing is half-applied. Writes happen in one transaction and are audited.
++ */
++@Service
++public class PincodeImportService {
++
++    private static final int MAX_ROWS = 300_000;
++    private static final int BATCH = 1000;
++
++    private final ShippingPincodeRepository pincodes;
++    private final ShippingZoneRepository zones;
++    private final ShippingAuditService audit;
++    private final CacheManager cacheManager;
++
++    public PincodeImportService(ShippingPincodeRepository pincodes, ShippingZoneRepository zones,
++                                ShippingAuditService audit, CacheManager cacheManager) {
++        this.pincodes = pincodes;
++        this.zones = zones;
++        this.audit = audit;
++        this.cacheManager = cacheManager;
++    }
++
++    @Transactional
++    public PincodeImportResult importCsv(InputStream in, boolean dryRun, boolean strict, String actor) throws IOException {
++        Map<String, UUIDRef> zoneIds = new HashMap<>();
++        for (ShippingZoneEntity z : zones.findByDeletedAtIsNullOrderByCodeAsc()) zoneIds.put(z.getCode().toUpperCase(), new UUIDRef(z.getId()));
++
++        List<RowError> errors = new ArrayList<>();
++        Map<String, Map<String, String>> valid = new LinkedHashMap<>();
++        int total = 0;
++
++        try (Reader reader = stripBom(in);
++             CSVParser parser = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true)
++                     .setIgnoreHeaderCase(true).setTrim(true).setIgnoreEmptyLines(true).build().parse(reader)) {
++            Set<String> headers = new java.util.HashSet<>();
++            parser.getHeaderNames().forEach(h -> headers.add(h.toLowerCase()));
++            if (!headers.contains("pincode") || !headers.contains("state")) {
++                throw new com.example.demo.shipping.engine.ShippingValidationException("CSV must contain 'pincode' and 'state' columns");
++            }
++            for (CSVRecord rec : parser) {
++                total++;
++                int row = (int) rec.getRecordNumber() + 1; // +1 for header line
++                if (total > MAX_ROWS) throw new com.example.demo.shipping.engine.ShippingValidationException("Too many rows (max " + MAX_ROWS + ")");
++                String pin = get(rec, "pincode");
++                if (!PincodeFormat.isValid(pin)) { errors.add(new RowError(row, pin, "Invalid PIN code (must be 6 digits, not starting with 0)")); continue; }
++                if (get(rec, "state") == null || get(rec, "state").isBlank()) { errors.add(new RowError(row, pin, "State is required")); continue; }
++                String zone = get(rec, "zone_code");
++                if (zone != null && !zone.isBlank() && !zoneIds.containsKey(zone.toUpperCase())) {
++                    errors.add(new RowError(row, pin, "Unknown zone_code '" + zone + "'")); continue;
++                }
++                if (valid.containsKey(pin)) { errors.add(new RowError(row, pin, "Duplicate PIN code in file")); continue; }
++                Map<String, String> m = new LinkedHashMap<>();
++                for (String h : List.of("city", "district", "state", "region", "zone_code", "is_metro", "is_remote", "active")) m.put(h, get(rec, h));
++                valid.put(pin, m);
++            }
++        }
++
++        boolean abort = strict && !errors.isEmpty();
++        int inserted = 0, updated = 0;
++        boolean applied = false;
++        if (!abort) {
++            List<String> keys = new ArrayList<>(valid.keySet());
++            for (int i = 0; i < keys.size(); i += BATCH) {
++                List<String> chunk = keys.subList(i, Math.min(i + BATCH, keys.size()));
++                Map<String, ShippingPincodeEntity> existing = new HashMap<>();
++                for (ShippingPincodeEntity e : pincodes.findByPincodeIn(chunk)) existing.put(e.getPincode(), e);
++                List<ShippingPincodeEntity> toSave = new ArrayList<>();
++                for (String pin : chunk) {
++                    Map<String, String> m = valid.get(pin);
++                    ShippingPincodeEntity e = existing.get(pin);
++                    if (e == null) { e = new ShippingPincodeEntity(); e.setPincode(pin); inserted++; } else { updated++; }
++                    e.setState(m.get("state")); e.setCity(blankToNull(m.get("city")));
++                    e.setDistrict(blankToNull(m.get("district"))); e.setRegion(blankToNull(m.get("region")));
++                    String z = m.get("zone_code");
++                    e.setZoneId(z == null || z.isBlank() ? null : zoneIds.get(z.toUpperCase()).id());
++                    e.setMetro(bool(m.get("is_metro"), false)); e.setRemote(bool(m.get("is_remote"), false));
++                    e.setActive(bool(m.get("active"), true)); e.setDeletedAt(null);
++                    toSave.add(e);
++                }
++                if (!dryRun) pincodes.saveAll(toSave);
++            }
++            applied = !dryRun;
++            if (applied) {
++                Map<String, Object> summary = new LinkedHashMap<>();
++                summary.put("inserted", inserted); summary.put("updated", updated); summary.put("errors", errors.size());
++                audit.record("PINCODE_IMPORT", null, "IMPORT", null, summary, actor);
++                Cache cache = cacheManager.getCache(PincodeServiceabilityService.CACHE);
++                if (cache != null) cache.clear();
++            }
++        } else {
++            inserted = 0; updated = 0;
++        }
++        int skipped = errors.size();
++        return new PincodeImportResult(total, inserted, updated, abort ? total : skipped, dryRun, applied,
++                errors.size() > 200 ? errors.subList(0, 200) : errors);
++    }
++
++    private record UUIDRef(java.util.UUID id) {}
++
++    private static String get(CSVRecord r, String col) {
++        return r.isMapped(col) && r.isSet(col) ? r.get(col) : null;
++    }
++    private static String blankToNull(String s) { return s == null || s.isBlank() ? null : s.trim(); }
++    private static boolean bool(String s, boolean dflt) {
++        if (s == null || s.isBlank()) return dflt;
++        String v = s.trim().toLowerCase();
++        return v.equals("1") || v.equals("true") || v.equals("yes") || v.equals("y");
++    }
++    private static Reader stripBom(InputStream in) throws IOException {
++        PushbackReader r = new PushbackReader(new InputStreamReader(in, StandardCharsets.UTF_8), 1);
++        int c = r.read();
++        if (c != -1 && c != 0xFEFF) r.unread(c);
++        return r;
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/service/PincodeServiceabilityService.java b/src/main/java/com/example/demo/shipping/service/PincodeServiceabilityService.java
+new file mode 100644
+index 0000000..2165faa
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/service/PincodeServiceabilityService.java
+@@ -0,0 +1,128 @@
++package com.example.demo.shipping.service;
++
++import com.example.demo.shipping.dto.PincodeServiceability;
++import com.example.demo.shipping.dto.PincodeServiceability.CourierOption;
++import com.example.demo.shipping.dto.PincodeServiceability.LocationInfo;
++import com.example.demo.shipping.dto.PincodeServiceability.Status;
++import com.example.demo.shipping.model.CourierPartnerEntity;
++import com.example.demo.shipping.model.CourierServiceabilityEntity;
++import com.example.demo.shipping.model.ShippingPincodeEntity;
++import com.example.demo.shipping.model.ShippingZoneEntity;
++import com.example.demo.shipping.repository.CourierPartnerRepository;
++import com.example.demo.shipping.repository.CourierServiceabilityRepository;
++import com.example.demo.shipping.repository.ShippingPincodeRepository;
++import com.example.demo.shipping.repository.ShippingZoneRepository;
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.Comparator;
++import java.util.List;
++import java.util.Map;
++import java.util.function.Function;
++import java.util.stream.Collectors;
++import org.springframework.cache.annotation.Cacheable;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Answers "can we deliver to this PIN, how, and how fast?" strictly from stored data (imported PIN master +
++ * courier serviceability, populated from courier APIs / imports). A valid-looking PIN is NEVER assumed serviceable.
++ * Callers must validate the PIN format first (PincodeFormat.require) so invalid input is never cached.
++ */
++@Service
++public class PincodeServiceabilityService {
++
++    public static final String CACHE = "pincodeServiceability";
++
++    private final ShippingPincodeRepository pincodes;
++    private final ShippingZoneRepository zones;
++    private final CourierPartnerRepository couriers;
++    private final CourierServiceabilityRepository serviceability;
++
++    public PincodeServiceabilityService(ShippingPincodeRepository pincodes, ShippingZoneRepository zones,
++                                        CourierPartnerRepository couriers, CourierServiceabilityRepository serviceability) {
++        this.pincodes = pincodes;
++        this.zones = zones;
++        this.couriers = couriers;
++        this.serviceability = serviceability;
++    }
++
++    @Cacheable(cacheNames = CACHE, key = "#pincode")
++    @Transactional(readOnly = true)
++    public PincodeServiceability check(String pincode) {
++        Instant now = Instant.now();
++
++        ShippingPincodeEntity pin = pincodes.findByPincodeAndDeletedAtIsNull(pincode).orElse(null);
++        if (pin == null || !pin.isActive()) {
++            return unavailable(pincode, Status.DELIVERY_UNAVAILABLE, null, now,
++                    "Sorry, we do not currently deliver to PIN code " + pincode + ".");
++        }
++
++        ShippingZoneEntity zone = pin.getZoneId() == null ? null : zones.findById(pin.getZoneId()).orElse(null);
++        LocationInfo location = new LocationInfo(pin.getCity(), pin.getDistrict(), pin.getState(), pin.getRegion(),
++                zone == null ? null : zone.getCode(), pin.isMetro(), pin.isRemote());
++
++        if (pin.getDisruptionUntil() != null && pin.getDisruptionUntil().isAfter(now)) {
++            return unavailable(pincode, Status.TEMPORARY_DISRUPTION, location, now,
++                    "Deliveries to this area are temporarily disrupted. Please try again later.");
++        }
++
++        List<CourierPartnerEntity> enabled = couriers.findByEnabledTrueAndDeletedAtIsNullOrderByPriorityAsc();
++        if (enabled.isEmpty()) {
++            return unavailable(pincode, Status.COURIER_SERVICE_UNAVAILABLE, location, now,
++                    "Courier service is currently unavailable. Please try again later.");
++        }
++        Map<java.util.UUID, CourierPartnerEntity> byId = enabled.stream()
++                .collect(Collectors.toMap(CourierPartnerEntity::getId, Function.identity()));
++
++        List<CourierServiceabilityEntity> rows = serviceability.findByPincodeAndActiveTrue(pincode).stream()
++                .filter(r -> byId.containsKey(r.getCourierId()))
++                .filter(r -> r.isDeliveryPrepaid() || r.isDeliveryCod())
++                .toList();
++        List<CourierServiceabilityEntity> live = rows.stream()
++                .filter(r -> r.getDisruptionUntil() == null || !r.getDisruptionUntil().isAfter(now))
++                .toList();
++
++        if (live.isEmpty()) {
++            return rows.isEmpty()
++                    ? unavailable(pincode, Status.DELIVERY_UNAVAILABLE, location, now,
++                            "Sorry, none of our courier partners deliver to PIN code " + pincode + " at the moment.")
++                    : unavailable(pincode, Status.TEMPORARY_DISRUPTION, location, now,
++                            "Our courier partners are temporarily unable to deliver to this area. Please try again later.");
++        }
++
++        List<CourierOption> options = new ArrayList<>();
++        for (CourierServiceabilityEntity r : live) {
++            CourierPartnerEntity c = byId.get(r.getCourierId());
++            options.add(new CourierOption(c.getCode(), c.getName(), r.isDeliveryPrepaid(), r.isDeliveryCod(),
++                    r.isReversePickup(), r.getEstDaysMin(), r.getEstDaysMax(), r.getSource()));
++        }
++        options.sort(Comparator.comparingInt(o -> byId.values().stream()
++                .filter(c -> c.getCode().equals(o.courierCode())).mapToInt(CourierPartnerEntity::getPriority).findFirst().orElse(1000)));
++
++        boolean prepaid = options.stream().anyMatch(CourierOption::prepaid);
++        boolean cod = options.stream().anyMatch(CourierOption::cod);
++        boolean reverse = options.stream().anyMatch(CourierOption::reversePickup);
++
++        // fastest serviceable courier: lowest max days, then lowest min days
++        CourierOption fastest = options.stream().filter(o -> o.estDaysMax() != null)
++                .min(Comparator.comparingInt(CourierOption::estDaysMax)
++                        .thenComparingInt(o -> o.estDaysMin() == null ? o.estDaysMax() : o.estDaysMin()))
++                .orElse(null);
++        Integer minDays = options.stream().map(CourierOption::estDaysMin).filter(java.util.Objects::nonNull)
++                .min(Integer::compare).orElse(null);
++        Integer maxDays = fastest == null ? null : fastest.estDaysMax();
++
++        Status status = (prepaid && !cod) ? Status.COD_UNAVAILABLE_PREPAID_AVAILABLE : Status.DELIVERY_AVAILABLE;
++        String place = pin.getCity() != null ? pin.getCity() + ", " + pin.getState() : pin.getState();
++        String message = status == Status.DELIVERY_AVAILABLE
++                ? "Delivery available to " + place + "."
++                : "Delivery available to " + place + ", but Cash on Delivery is not available. Prepaid payment only.";
++
++        return new PincodeServiceability(pincode, status, true, message, location, prepaid, cod, reverse,
++                minDays, maxDays, List.copyOf(options), now);
++    }
++
++    private static PincodeServiceability unavailable(String pincode, Status status, LocationInfo location, Instant now, String msg) {
++        return new PincodeServiceability(pincode, status, false, msg, location, false, false, false, null, null, List.of(), now);
++    }
++}
+diff --git a/src/main/java/com/example/demo/shipping/service/ShippingAuditService.java b/src/main/java/com/example/demo/shipping/service/ShippingAuditService.java
+new file mode 100644
+index 0000000..4f3c3b5
+--- /dev/null
++++ b/src/main/java/com/example/demo/shipping/service/ShippingAuditService.java
+@@ -0,0 +1,42 @@
++package com.example.demo.shipping.service;
++
++import com.example.demo.shipping.model.ShippingAuditLogEntity;
++import com.example.demo.shipping.repository.ShippingAuditLogRepository;
++import jakarta.servlet.http.HttpServletRequest;
++import java.util.Map;
++import org.springframework.security.core.Authentication;
++import org.springframework.security.core.context.SecurityContextHolder;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/** Writes an audit row for every administrative shipping configuration change (joins the caller's transaction). */
++@Service
++public class ShippingAuditService {
++
++    private final ShippingAuditLogRepository repository;
++
++    public ShippingAuditService(ShippingAuditLogRepository repository) {
++        this.repository = repository;
++    }
++
++    @Transactional
++    public void record(String entityType, String entityId, String action,
++                       Map<String, Object> oldValue, Map<String, Object> newValue, String actor) {
++        ShippingAuditLogEntity e = new ShippingAuditLogEntity();
++        e.setEntityType(entityType);
++        e.setEntityId(entityId);
++        e.setAction(action);
++        e.setOldValue(oldValue);
++        e.setNewValue(newValue);
++        e.setActor(actor == null || actor.isBlank() ? "unknown" : actor);
++        repository.save(e);
++    }
++
++    /** The admin user forwarded by the storefront (X-Actor), else the authenticated service principal. */
++    public static String resolveActor(HttpServletRequest request) {
++        String header = request == null ? null : request.getHeader("X-Actor");
++        if (header != null && !header.isBlank()) return header.trim().substring(0, Math.min(header.trim().length(), 120));
++        Authentication a = SecurityContextHolder.getContext().getAuthentication();
++        return a == null ? "unknown" : String.valueOf(a.getName());
++    }
++}
+diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties
+index 58514e6..861c9f8 100644
+--- a/src/main/resources/application.properties
++++ b/src/main/resources/application.properties
+@@ -1,12 +1,11 @@
+ spring.application.name=awf-springpost
+ server.port=${PORT:8080}
+ server.forward-headers-strategy=framework
+-spring.datasource.url=jdbc:postgresql://ep-noisy-forest-bdpd6od4-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+-spring.datasource.username=neondb_owner
+-spring.datasource.password=npg_zmL1nrQNhR7K
+-
+ 
+ # JPA / Hibernate (configured for Neon PostgreSQL + stateless container runtime)
++# Database URL and credentials are loaded by DataSourceConfig strictly from environment variables:
++# DATABASE_URL (or POSTGRES_URL / SPRING_DATASOURCE_URL).
++
+ spring.jpa.open-in-view=false
+ spring.jpa.hibernate.ddl-auto=${JPA_DDL_AUTO:update}
+ spring.jpa.show-sql=false
+@@ -23,3 +22,34 @@ management.endpoint.health.show-details=never
+ # Security & CORS (configured strictly via environment variables)
+ app.security.api-key=${SPRING_BACKEND_API_KEY:}
+ app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:}
++
++# ---------------------------------------------------------------------
++# PIN-code shipping module
++# ---------------------------------------------------------------------
++# Flyway owns the shipping schema. baseline-on-migrate lets it adopt the existing production database
++# (legacy tables are left untouched; V1+ only ADD new tables).
++spring.flyway.enabled=${FLYWAY_ENABLED:true}
++spring.flyway.baseline-on-migrate=true
++spring.flyway.baseline-version=0
++spring.flyway.locations=classpath:db/migration
++
++# Cache: in-memory Caffeine (with expiry) by default; set CACHE_TYPE=redis and REDIS_URL for a shared cache.
++spring.cache.type=${CACHE_TYPE:caffeine}
++spring.cache.caffeine.spec=maximumSize=50000,expireAfterWrite=10m
++spring.cache.redis.time-to-live=${SHIPPING_CACHE_TTL:PT10M}
++spring.data.redis.url=${REDIS_URL:redis://localhost:6379}
++management.health.redis.enabled=false
++
++# Admin role (shipping administration). A separate secret from the storefront service key.
++app.security.admin-api-key=${SPRING_ADMIN_API_KEY:}
++
++# Max PIN-code validation requests per client per minute (client id forwarded in X-Client-IP)
++app.shipping.ratelimit.per-minute=${SHIPPING_RATELIMIT_PER_MINUTE:30}
++
++# Courier credential encryption (AES-256-GCM). 32-byte key, base64 encoded.
++app.shipping.credentials-key=${SHIPPING_CREDENTIALS_KEY:}
++
++# OpenAPI / Swagger UI (protected by the same API key; disable in production if undesired)
++springdoc.api-docs.path=/api-docs
++springdoc.swagger-ui.path=/swagger-ui.html
++springdoc.swagger-ui.enabled=${SWAGGER_ENABLED:true}
+diff --git a/src/main/resources/db/migration/V1__shipping_schema.sql b/src/main/resources/db/migration/V1__shipping_schema.sql
+new file mode 100644
+index 0000000..f629f85
+--- /dev/null
++++ b/src/main/resources/db/migration/V1__shipping_schema.sql
+@@ -0,0 +1,323 @@
++-- =====================================================================
++-- V1: PIN-code based shipping & delivery module (additive only)
++-- Legacy tables (users, products, orders, payments) are managed by the
++-- existing JPA/Drizzle setup and use TEXT ids. To stay safe on fresh
++-- databases (where Flyway runs before Hibernate creates those tables),
++-- references to them are plain TEXT columns validated in the service
++-- layer, not foreign keys. All new tables use UUID keys + FKs.
++-- Money: NUMERIC(12,2). Soft delete: deleted_at where noted.
++-- =====================================================================
++
++CREATE TABLE shipping_zones (
++    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    code        VARCHAR(40)  NOT NULL UNIQUE,         -- LOCAL, REGIONAL, NATIONAL, NORTHEAST, JK_LADAKH ...
++    name        VARCHAR(120) NOT NULL,
++    zone_type   VARCHAR(20)  NOT NULL CHECK (zone_type IN ('LOCAL','REGIONAL','METRO','NATIONAL','SPECIAL')),
++    description TEXT,
++    active      BOOLEAN      NOT NULL DEFAULT TRUE,
++    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    deleted_at  TIMESTAMPTZ
++);
++
++CREATE TABLE shipping_pincodes (
++    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    pincode          CHAR(6)      NOT NULL UNIQUE CHECK (pincode ~ '^[1-9][0-9]{5}$'),
++    city             VARCHAR(120),
++    district         VARCHAR(120),
++    state            VARCHAR(80)  NOT NULL,
++    region           VARCHAR(40),                      -- North / South / East / West / Central / North-East
++    zone_id          UUID REFERENCES shipping_zones(id),
++    is_metro         BOOLEAN      NOT NULL DEFAULT FALSE,
++    is_remote        BOOLEAN      NOT NULL DEFAULT FALSE,
++    active           BOOLEAN      NOT NULL DEFAULT TRUE,
++    disruption_until TIMESTAMPTZ,                      -- temporary service disruption window
++    disruption_note  TEXT,
++    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    updated_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    deleted_at       TIMESTAMPTZ
++);
++CREATE INDEX idx_shipping_pincodes_state ON shipping_pincodes(state) WHERE deleted_at IS NULL;
++CREATE INDEX idx_shipping_pincodes_zone  ON shipping_pincodes(zone_id);
++
++CREATE TABLE shipping_methods (
++    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    code        VARCHAR(30)  NOT NULL UNIQUE,
++    name        VARCHAR(80)  NOT NULL,
++    description TEXT,
++    min_days    INT          NOT NULL DEFAULT 0 CHECK (min_days >= 0),
++    max_days    INT          NOT NULL DEFAULT 0 CHECK (max_days >= min_days),
++    sort_order  INT          NOT NULL DEFAULT 0,
++    active      BOOLEAN      NOT NULL DEFAULT TRUE,
++    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    deleted_at  TIMESTAMPTZ
++);
++
++CREATE TABLE courier_partners (
++    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    code                  VARCHAR(30)  NOT NULL UNIQUE,   -- SHIPROCKET, DELHIVERY, BLUEDART, ECOMEXPRESS
++    name                  VARCHAR(80)  NOT NULL,
++    enabled               BOOLEAN      NOT NULL DEFAULT FALSE,
++    api_enabled           BOOLEAN      NOT NULL DEFAULT FALSE,  -- use live API for rates/serviceability
++    priority              INT          NOT NULL DEFAULT 100,
++    volumetric_divisor    INT          NOT NULL DEFAULT 5000 CHECK (volumetric_divisor > 0),
++    api_base_url          VARCHAR(255),
++    credentials_encrypted TEXT,                              -- AES-GCM ciphertext; never returned by APIs
++    config                JSONB        NOT NULL DEFAULT '{}'::jsonb,
++    created_at            TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    updated_at            TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    deleted_at            TIMESTAMPTZ
++);
++
++CREATE TABLE courier_serviceability (
++    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    courier_id        UUID    NOT NULL REFERENCES courier_partners(id),
++    pincode           CHAR(6) NOT NULL CHECK (pincode ~ '^[1-9][0-9]{5}$'),
++    delivery_prepaid  BOOLEAN NOT NULL DEFAULT TRUE,
++    delivery_cod      BOOLEAN NOT NULL DEFAULT FALSE,
++    reverse_pickup    BOOLEAN NOT NULL DEFAULT FALSE,
++    pickup            BOOLEAN NOT NULL DEFAULT FALSE,
++    est_days_min      INT,
++    est_days_max      INT,
++    source            VARCHAR(20) NOT NULL DEFAULT 'IMPORT' CHECK (source IN ('API','IMPORT','MANUAL')),
++    active            BOOLEAN NOT NULL DEFAULT TRUE,
++    disruption_until  TIMESTAMPTZ,
++    last_verified_at  TIMESTAMPTZ,
++    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
++    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
++    UNIQUE (courier_id, pincode)
++);
++CREATE INDEX idx_courier_serviceability_pin ON courier_serviceability(pincode) WHERE active;
++
++CREATE TABLE shipping_rates (
++    id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    scope_type             VARCHAR(10) NOT NULL CHECK (scope_type IN ('PINCODE','STATE','ZONE','DEFAULT')),
++    pincode                CHAR(6),
++    state                  VARCHAR(80),
++    zone_id                UUID REFERENCES shipping_zones(id),
++    method_id              UUID NOT NULL REFERENCES shipping_methods(id),
++    courier_id             UUID REFERENCES courier_partners(id),   -- NULL = any / configured fallback card
++    min_shipping_charge    NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (min_shipping_charge >= 0),
++    cod_fixed_charge       NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cod_fixed_charge >= 0),
++    cod_percent            NUMERIC(6,3)  NOT NULL DEFAULT 0 CHECK (cod_percent >= 0),
++    fuel_surcharge_percent NUMERIC(6,3)  NOT NULL DEFAULT 0 CHECK (fuel_surcharge_percent >= 0),
++    remote_area_surcharge  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (remote_area_surcharge >= 0),
++    handling_fee           NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (handling_fee >= 0),
++    reverse_pickup_charge  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (reverse_pickup_charge >= 0),
++    gst_percent            NUMERIC(5,2)  NOT NULL DEFAULT 0 CHECK (gst_percent >= 0),
++    gst_mode               VARCHAR(10)   NOT NULL DEFAULT 'EXCLUSIVE' CHECK (gst_mode IN ('EXCLUSIVE','INCLUSIVE','NONE')),
++    volumetric_divisor     INT CHECK (volumetric_divisor IS NULL OR volumetric_divisor > 0), -- overrides courier's
++    rounding_step_kg       NUMERIC(6,3)  NOT NULL DEFAULT 0.5 CHECK (rounding_step_kg > 0),
++    min_chargeable_kg      NUMERIC(6,3)  NOT NULL DEFAULT 0.5 CHECK (min_chargeable_kg >= 0),
++    effective_from         TIMESTAMPTZ   NOT NULL DEFAULT now(),
++    effective_to           TIMESTAMPTZ,
++    active                 BOOLEAN       NOT NULL DEFAULT TRUE,
++    created_by             VARCHAR(120),
++    created_at             TIMESTAMPTZ   NOT NULL DEFAULT now(),
++    updated_at             TIMESTAMPTZ   NOT NULL DEFAULT now(),
++    deleted_at             TIMESTAMPTZ,
++    CHECK (effective_to IS NULL OR effective_to > effective_from),
++    CHECK ((scope_type = 'PINCODE' AND pincode IS NOT NULL)
++        OR (scope_type = 'STATE'   AND state   IS NOT NULL)
++        OR (scope_type = 'ZONE'    AND zone_id IS NOT NULL)
++        OR (scope_type = 'DEFAULT'))
++);
++CREATE INDEX idx_shipping_rates_lookup ON shipping_rates(scope_type, method_id, active, effective_from);
++CREATE INDEX idx_shipping_rates_pin    ON shipping_rates(pincode) WHERE pincode IS NOT NULL;
++CREATE INDEX idx_shipping_rates_state  ON shipping_rates(state)   WHERE state IS NOT NULL;
++CREATE INDEX idx_shipping_rates_zone   ON shipping_rates(zone_id) WHERE zone_id IS NOT NULL;
++
++-- Weight slabs. Slab covers (from_kg, to_kg]; to_kg NULL = open-ended and may
++-- carry an "additional step" charge: charge + ceil((w - from_kg)/step) * step_charge
++CREATE TABLE shipping_weight_slabs (
++    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    rate_id             UUID NOT NULL REFERENCES shipping_rates(id) ON DELETE CASCADE,
++    from_kg             NUMERIC(8,3) NOT NULL CHECK (from_kg >= 0),
++    to_kg               NUMERIC(8,3),
++    charge              NUMERIC(12,2) NOT NULL CHECK (charge >= 0),
++    additional_step_kg  NUMERIC(8,3),
++    additional_step_charge NUMERIC(12,2),
++    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
++    CHECK (to_kg IS NULL OR to_kg > from_kg),
++    CHECK ((additional_step_kg IS NULL) = (additional_step_charge IS NULL))
++);
++CREATE INDEX idx_weight_slabs_rate ON shipping_weight_slabs(rate_id, from_kg);
++
++CREATE TABLE warehouses (
++    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    code            VARCHAR(40)  NOT NULL UNIQUE,
++    name            VARCHAR(160) NOT NULL,
++    seller_id       TEXT,                               -- matches products.seller_id (no FK, see header)
++    pincode         CHAR(6)      NOT NULL CHECK (pincode ~ '^[1-9][0-9]{5}$'),
++    address_line1   VARCHAR(255) NOT NULL,
++    address_line2   VARCHAR(255),
++    city            VARCHAR(120) NOT NULL,
++    state           VARCHAR(80)  NOT NULL,
++    country         VARCHAR(2)   NOT NULL DEFAULT 'IN',
++    contact_name    VARCHAR(120),
++    contact_phone   VARCHAR(20),
++    contact_email   VARCHAR(160),
++    is_default      BOOLEAN      NOT NULL DEFAULT FALSE,
++    shipping_config JSONB        NOT NULL DEFAULT '{}'::jsonb,   -- e.g. {"handlingHours":24,"sellerManagedShipping":false}
++    active          BOOLEAN      NOT NULL DEFAULT TRUE,
++    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
++    deleted_at      TIMESTAMPTZ
++);
++CREATE INDEX idx_warehouses_seller ON warehouses(seller_id) WHERE deleted_at IS NULL;
++CREATE UNIQUE INDEX uq_warehouses_one_default ON warehouses(is_default) WHERE is_default AND deleted_at IS NULL;
++
++CREATE TABLE warehouse_inventory (
++    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    warehouse_id  UUID NOT NULL REFERENCES warehouses(id),
++    product_id    TEXT NOT NULL,                        -- products.id (no FK, see header)
++    sku           TEXT,
++    quantity      INT  NOT NULL DEFAULT 0 CHECK (quantity >= 0),
++    reserved      INT  NOT NULL DEFAULT 0 CHECK (reserved >= 0 AND reserved <= quantity),
++    -- structured shipping attributes (products only carry a free-text JSON blob today)
++    weight_kg     NUMERIC(8,3) CHECK (weight_kg IS NULL OR weight_kg > 0),
++    length_cm     NUMERIC(8,2) CHECK (length_cm IS NULL OR length_cm > 0),
++    width_cm      NUMERIC(8,2) CHECK (width_cm  IS NULL OR width_cm  > 0),
++    height_cm     NUMERIC(8,2) CHECK (height_cm IS NULL OR height_cm > 0),
++    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
++    UNIQUE (warehouse_id, product_id)
++);
++CREATE INDEX idx_warehouse_inventory_product ON warehouse_inventory(product_id);
++
++CREATE TABLE shipping_rules (
++    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    name                VARCHAR(160) NOT NULL,
++    rule_type           VARCHAR(30)  NOT NULL CHECK (rule_type IN
++                         ('CART_VALUE','PRODUCT','CATEGORY','PINCODE','ZONE','PROMOTION','MEMBERSHIP')),
++    threshold_amount    NUMERIC(12,2) CHECK (threshold_amount IS NULL OR threshold_amount >= 0),
++    threshold_basis     VARCHAR(20) NOT NULL DEFAULT 'AFTER_DISCOUNT' CHECK (threshold_basis IN ('BEFORE_DISCOUNT','AFTER_DISCOUNT')),
++    prepaid_only        BOOLEAN NOT NULL DEFAULT FALSE,
++    waive_cod_charge    BOOLEAN NOT NULL DEFAULT FALSE,
++    product_ids         TEXT[]  NOT NULL DEFAULT '{}',
++    categories          TEXT[]  NOT NULL DEFAULT '{}',
++    pincodes            TEXT[]  NOT NULL DEFAULT '{}',
++    zone_codes          TEXT[]  NOT NULL DEFAULT '{}',
++    promo_code          VARCHAR(60),
++    membership_tier     VARCHAR(60),
++    priority            INT     NOT NULL DEFAULT 100,
++    valid_from          TIMESTAMPTZ,
++    valid_to            TIMESTAMPTZ,
++    active              BOOLEAN NOT NULL DEFAULT TRUE,
++    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
++    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
++    deleted_at          TIMESTAMPTZ
++);
++
++-- Immutable snapshot of every quote/calculation. order_id is set when an order
++-- is created so historical orders are unaffected by later rate changes.
++CREATE TABLE shipping_calculations (
++    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    order_id           TEXT,
++    input_hash         VARCHAR(64) NOT NULL,
++    pickup_pincode     CHAR(6)     NOT NULL,
++    delivery_pincode   CHAR(6)     NOT NULL,
++    warehouse_id       UUID REFERENCES warehouses(id),
++    courier_id         UUID REFERENCES courier_partners(id),
++    method_id          UUID REFERENCES shipping_methods(id),
++    rate_id            UUID REFERENCES shipping_rates(id),
++    payment_method     VARCHAR(10) NOT NULL CHECK (payment_method IN ('PREPAID','COD')),
++    order_subtotal     NUMERIC(12,2) NOT NULL,
++    actual_weight_kg   NUMERIC(10,3) NOT NULL,
++    volumetric_weight_kg NUMERIC(10,3) NOT NULL,
++    chargeable_weight_kg NUMERIC(10,3) NOT NULL,
++    total_shipping     NUMERIC(12,2) NOT NULL,
++    price_source       VARCHAR(20) NOT NULL CHECK (price_source IN ('COURIER_API','CONFIGURED','FALLBACK')),
++    estimated          BOOLEAN NOT NULL DEFAULT FALSE,
++    breakdown          JSONB NOT NULL,
++    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
++);
++CREATE INDEX idx_shipping_calc_order ON shipping_calculations(order_id) WHERE order_id IS NOT NULL;
++CREATE INDEX idx_shipping_calc_hash  ON shipping_calculations(input_hash, created_at DESC);
++
++CREATE TABLE shipments (
++    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    order_id            TEXT NOT NULL,
++    idempotency_key     VARCHAR(100) NOT NULL UNIQUE,       -- prevents duplicate shipments on retries
++    warehouse_id        UUID NOT NULL REFERENCES warehouses(id),
++    courier_id          UUID REFERENCES courier_partners(id),
++    method_id           UUID REFERENCES shipping_methods(id),
++    calculation_id      UUID REFERENCES shipping_calculations(id),
++    courier_shipment_id VARCHAR(100),
++    awb                 VARCHAR(60),
++    status              VARCHAR(30) NOT NULL DEFAULT 'PENDING' CHECK (status IN
++                         ('PENDING','CREATING','CREATED','PICKUP_SCHEDULED','PICKED_UP','IN_TRANSIT','OUT_FOR_DELIVERY',
++                          'DELIVERED','FAILED_DELIVERY','NDR','RTO_INITIATED','RTO_DELIVERED','CANCELLED','CREATION_FAILED')),
++    payment_method      VARCHAR(10) NOT NULL CHECK (payment_method IN ('PREPAID','COD')),
++    cod_amount          NUMERIC(12,2) NOT NULL DEFAULT 0,
++    shipping_charge     NUMERIC(12,2) NOT NULL DEFAULT 0,
++    weight_kg           NUMERIC(10,3),
++    label_url           TEXT,
++    tracking_url        TEXT,
++    pickup_scheduled_at TIMESTAMPTZ,
++    delivered_at        TIMESTAMPTZ,
++    cancelled_at        TIMESTAMPTZ,
++    ndr_count           INT NOT NULL DEFAULT 0,
++    courier_response    JSONB,
++    last_error          TEXT,
++    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
++    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
++    deleted_at          TIMESTAMPTZ
++);
++CREATE INDEX idx_shipments_order  ON shipments(order_id);
++CREATE INDEX idx_shipments_status ON shipments(status) WHERE deleted_at IS NULL;
++CREATE UNIQUE INDEX uq_shipments_courier_awb ON shipments(courier_id, awb) WHERE awb IS NOT NULL;
++
++CREATE TABLE shipment_tracking_events (
++    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    shipment_id       UUID NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
++    external_event_id VARCHAR(120),                 -- dedupes replayed webhooks
++    status            VARCHAR(40) NOT NULL,
++    description       TEXT,
++    location          VARCHAR(200),
++    event_time        TIMESTAMPTZ NOT NULL,
++    raw_payload       JSONB,
++    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
++);
++CREATE INDEX idx_tracking_shipment ON shipment_tracking_events(shipment_id, event_time DESC);
++CREATE UNIQUE INDEX uq_tracking_external ON shipment_tracking_events(shipment_id, external_event_id) WHERE external_event_id IS NOT NULL;
++
++CREATE TABLE reverse_pickups (
++    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    shipment_id        UUID NOT NULL REFERENCES shipments(id),
++    idempotency_key    VARCHAR(100) NOT NULL UNIQUE,
++    reason             TEXT NOT NULL,
++    status             VARCHAR(20) NOT NULL DEFAULT 'REQUESTED' CHECK (status IN
++                        ('REQUESTED','SCHEDULED','PICKED_UP','IN_TRANSIT','DELIVERED','CANCELLED','FAILED')),
++    courier_reference  VARCHAR(100),
++    awb                VARCHAR(60),
++    pickup_address     JSONB NOT NULL,
++    charge             NUMERIC(12,2) NOT NULL DEFAULT 0,
++    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
++    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
++);
++
++CREATE TABLE shipping_rate_history (
++    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    rate_id     UUID NOT NULL,
++    action      VARCHAR(10) NOT NULL CHECK (action IN ('CREATE','UPDATE','DELETE')),
++    old_value   JSONB,
++    new_value   JSONB,
++    changed_by  VARCHAR(120) NOT NULL,
++    changed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
++);
++CREATE INDEX idx_rate_history_rate ON shipping_rate_history(rate_id, changed_at DESC);
++
++-- Audit log for ALL admin shipping configuration changes (zones, pincodes,
++-- couriers, warehouses, rules, imports). Rates additionally have rate_history.
++CREATE TABLE shipping_audit_log (
++    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
++    entity_type VARCHAR(40) NOT NULL,
++    entity_id   TEXT,
++    action      VARCHAR(20) NOT NULL,
++    old_value   JSONB,
++    new_value   JSONB,
++    actor       VARCHAR(120) NOT NULL,
++    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
++);
++CREATE INDEX idx_shipping_audit_entity ON shipping_audit_log(entity_type, created_at DESC);
+diff --git a/src/main/resources/db/migration/V2__shipping_seed_reference.sql b/src/main/resources/db/migration/V2__shipping_seed_reference.sql
+new file mode 100644
+index 0000000..b9b745f
+--- /dev/null
++++ b/src/main/resources/db/migration/V2__shipping_seed_reference.sql
+@@ -0,0 +1,25 @@
++-- Reference/structural data only. No prices, no serviceability, no courier credentials.
++INSERT INTO shipping_zones (code, name, zone_type, description) VALUES
++ ('LOCAL',     'Local (same city)',            'LOCAL',    'Pickup and delivery in the same city/district'),
++ ('REGIONAL',  'Regional (same state)',        'REGIONAL', 'Pickup and delivery within the same state'),
++ ('METRO',     'Metro to Metro',               'METRO',    'Between metro cities'),
++ ('NATIONAL',  'National (rest of India)',     'NATIONAL', 'Inter-state, non-metro'),
++ ('NORTHEAST', 'North-East India',             'SPECIAL',  'Assam, Meghalaya, Manipur, Mizoram, Nagaland, Tripura, Arunachal, Sikkim'),
++ ('JK_LADAKH', 'J&K and Ladakh',               'SPECIAL',  'Jammu & Kashmir and Ladakh')
++ON CONFLICT (code) DO NOTHING;
++
++INSERT INTO shipping_methods (code, name, description, min_days, max_days, sort_order) VALUES
++ ('STANDARD',  'Standard Shipping',   'Surface/standard courier service', 3, 7, 10),
++ ('EXPRESS',   'Express Shipping',    'Air/priority courier service',     1, 3, 20),
++ ('SAME_DAY',  'Same-Day Delivery',   'Delivered on the day of dispatch', 0, 0, 30),
++ ('NEXT_DAY',  'Next-Day Delivery',   'Delivered the next business day',  1, 1, 40),
++ ('LOCAL',     'Local Delivery',      'Local courier / hyperlocal fleet', 0, 2, 50),
++ ('SELLER',    'Seller-Managed Shipping', 'Seller ships using their own arrangement', 2, 10, 60)
++ON CONFLICT (code) DO NOTHING;
++
++INSERT INTO courier_partners (code, name, enabled, api_enabled, priority, volumetric_divisor) VALUES
++ ('SHIPROCKET',  'Shiprocket',  FALSE, FALSE, 10, 5000),
++ ('DELHIVERY',   'Delhivery',   FALSE, FALSE, 20, 5000),
++ ('BLUEDART',    'Blue Dart',   FALSE, FALSE, 30, 5000),
++ ('ECOMEXPRESS', 'Ecom Express',FALSE, FALSE, 40, 5000)
++ON CONFLICT (code) DO NOTHING;
+diff --git a/src/main/resources/db/sample/sample_shipping_data.csv b/src/main/resources/db/sample/sample_shipping_data.csv
+new file mode 100644
+index 0000000..0c7ccfa
+--- /dev/null
++++ b/src/main/resources/db/sample/sample_shipping_data.csv
+@@ -0,0 +1,10 @@
++pincode,city,district,state,region,zone_code,is_metro,is_remote,active
++500001,Hyderabad,Hyderabad,Telangana,South,LOCAL,true,false,true
++500081,Hyderabad,Rangareddy,Telangana,South,LOCAL,true,false,true
++506001,Warangal,Warangal,Telangana,South,REGIONAL,false,false,true
++110001,New Delhi,Central Delhi,Delhi,North,METRO,true,false,true
++400001,Mumbai,Mumbai,Maharashtra,West,METRO,true,false,true
++560001,Bengaluru,Bengaluru Urban,Karnataka,South,METRO,true,false,true
++302001,Jaipur,Jaipur,Rajasthan,North,NATIONAL,false,false,true
++781001,Guwahati,Kamrup Metropolitan,Assam,North-East,NORTHEAST,false,true,true
++194101,Leh,Leh,Ladakh,North,JK_LADAKH,false,true,true
+diff --git a/src/test/java/com/example/demo/shipping/engine/ShippingEngineTest.java b/src/test/java/com/example/demo/shipping/engine/ShippingEngineTest.java
+new file mode 100644
+index 0000000..4111ce5
+--- /dev/null
++++ b/src/test/java/com/example/demo/shipping/engine/ShippingEngineTest.java
+@@ -0,0 +1,231 @@
++package com.example.demo.shipping.engine;
++
++import static org.junit.jupiter.api.Assertions.*;
++
++import java.math.BigDecimal;
++import java.time.Instant;
++import java.util.List;
++import java.util.Set;
++import org.junit.jupiter.api.Test;
++
++/**
++ * Pure unit tests (no Spring, no DB). All rates below are ILLUSTRATIVE TEST FIXTURES, not live courier prices.
++ */
++class ShippingEngineTest {
++
++    private static BigDecimal d(String v) { return new BigDecimal(v); }
++
++    /** (0,0.5] = 50 ; (0.5, open) = 50 + 30 per started 0.5kg above 0.5kg. Fuel 10%, COD max(40, 2%), GST 18% exclusive. */
++    private static RateCard card(GstMode gst, BigDecimal minCharge, BigDecimal remote, BigDecimal handling) {
++        return new RateCard("test-card",
++                List.of(new WeightSlab(d("0"), d("0.5"), d("50"), null, null),
++                        new WeightSlab(d("0.5"), null, d("50"), d("0.5"), d("30"))),
++                minCharge, d("40"), d("2"), d("10"), remote, handling, d("18"), gst, 5000, d("0.5"), d("0.5"));
++    }
++    private static RateCard card() { return card(GstMode.EXCLUSIVE, d("0"), d("0"), d("0")); }
++
++    /** 500001 -> 110001 style example: actual 2 kg, volumetric 3 kg (25x20x30 cm / 5000). */
++    private static final List<Parcel> EXAMPLE = List.of(new Parcel("SKU1", d("2"), d("25"), d("20"), d("30"), 1));
++
++    @Test void volumetricWeightWinsWhenHigherThanActual() {
++        ChargeableWeight w = ChargeableWeightCalculator.calculate(EXAMPLE, 5000, d("0.5"), d("0.5"));
++        assertEquals(d("2.000"), w.actualKg());
++        assertEquals(d("3.000"), w.volumetricKg());
++        assertEquals(d("3.000"), w.chargeableKg());
++    }
++
++    @Test void divisorIsConfigurable() {
++        ChargeableWeight w = ChargeableWeightCalculator.calculate(EXAMPLE, 4000, d("0.5"), d("0.5"));
++        assertEquals(d("3.750"), w.volumetricKg());   // 15000/4000
++        assertEquals(d("4.000"), w.chargeableKg());   // rounded up to 0.5 step
++    }
++
++    @Test void chargeableWeightRoundsUpToCourierStepAndMinimum() {
++        List<Parcel> p = List.of(new Parcel("A", d("2.1"), d("5"), d("5"), d("5"), 1));
++        assertEquals(d("2.500"), ChargeableWeightCalculator.calculate(p, 5000, d("0.5"), d("0.5")).chargeableKg());
++        List<Parcel> tiny = List.of(new Parcel("B", d("0.05"), d("2"), d("2"), d("2"), 1));
++        assertEquals(d("0.500"), ChargeableWeightCalculator.calculate(tiny, 5000, d("0.5"), d("0.5")).chargeableKg());
++    }
++
++    @Test void quantityMultipliesBothWeights() {
++        List<Parcel> p = List.of(new Parcel("A", d("1"), d("10"), d("10"), d("10"), 3)); // vol 0.2 each => 0.6
++        ChargeableWeight w = ChargeableWeightCalculator.calculate(p, 5000, d("0.5"), d("0"));
++        assertEquals(d("3.000"), w.actualKg());
++        assertEquals(d("0.600"), w.volumetricKg());
++    }
++
++    @Test void prepaidQuoteMatchesFormula() {
++        ShippingQuote q = ShippingChargeCalculator.calculate(card(), EXAMPLE, PaymentMethod.PREPAID, d("1500"), false,
++                FreeShippingDecision.NONE, "CONFIGURED", false);
++        // base 50 + 5 steps*30 = 200 ; fuel 10% = 20 ; subtotal 220 ; GST 18% = 39.60
++        assertEquals(d("220.00"), q.subtotalBeforeDiscount());
++        assertEquals(d("39.60"), q.gstAmount());
++        assertEquals(d("259.60"), q.total());
++        assertFalse(q.estimated());
++    }
++
++    @Test void codAddsGreaterOfFixedOrPercent() {
++        ShippingQuote lowValue = ShippingChargeCalculator.calculate(card(), EXAMPLE, PaymentMethod.COD, d("1500"), false,
++                FreeShippingDecision.NONE, "CONFIGURED", false);
++        // 2% of 1500 = 30 < fixed 40 => 40 ; subtotal 260 ; GST 46.80 ; total 306.80
++        assertEquals(d("306.80"), lowValue.total());
++        ShippingQuote highValue = ShippingChargeCalculator.calculate(card(), EXAMPLE, PaymentMethod.COD, d("5000"), false,
++                FreeShippingDecision.NONE, "CONFIGURED", false);
++        // 2% of 5000 = 100 => subtotal 320 ; GST 57.60 ; total 377.60
++        assertEquals(d("377.60"), highValue.total());
++    }
++
++    @Test void remoteSurchargeAndHandlingFeeApplied() {
++        RateCard c = card(GstMode.NONE, d("0"), d("75"), d("15"));
++        ShippingQuote q = ShippingChargeCalculator.calculate(c, EXAMPLE, PaymentMethod.PREPAID, d("1000"), true,
++                FreeShippingDecision.NONE, "CONFIGURED", false);
++        assertEquals(d("310.00"), q.total()); // 200 + 20 + 75 + 15
++        ShippingQuote notRemote = ShippingChargeCalculator.calculate(c, EXAMPLE, PaymentMethod.PREPAID, d("1000"), false,
++                FreeShippingDecision.NONE, "CONFIGURED", false);
++        assertEquals(d("235.00"), notRemote.total());
++    }
++
++    @Test void minimumShippingChargeFloorsTheTotal() {
++        List<Parcel> tiny = List.of(new Parcel("B", d("0.1"), d("2"), d("2"), d("2"), 1));
++        RateCard c = card(GstMode.NONE, d("80"), d("0"), d("0"));
++        ShippingQuote q = ShippingChargeCalculator.calculate(c, tiny, PaymentMethod.PREPAID, d("100"), false,
++                FreeShippingDecision.NONE, "CONFIGURED", false);
++        assertEquals(d("80.00"), q.total()); // 50 + 5 fuel = 55 -> raised to 80
++    }
++
++    @Test void inclusiveGstDoesNotChangeTotal() {
++        RateCard c = new RateCard("incl", List.of(new WeightSlab(d("0"), null, d("118"), null, null)),
++                d("0"), d("0"), d("0"), d("0"), d("0"), d("0"), d("18"), GstMode.INCLUSIVE, 5000, d("0.5"), d("0.5"));
++        ShippingQuote q = ShippingChargeCalculator.calculate(c, EXAMPLE.subList(0, 1), PaymentMethod.PREPAID, d("100"), false,
++                FreeShippingDecision.NONE, "CONFIGURED", false);
++        assertEquals(d("118.00"), q.total());
++        assertEquals(d("18.00"), q.gstAmount());
++    }
++
++    @Test void freeShippingWaivesFreightButKeepsCodCharge() {
++        FreeShippingDecision free = new FreeShippingDecision(true, "r1", "Free above 999", false);
++        ShippingQuote prepaid = ShippingChargeCalculator.calculate(card(), EXAMPLE, PaymentMethod.PREPAID, d("1500"), false, free, "CONFIGURED", false);
++        assertEquals(d("0.00"), prepaid.total());
++        ShippingQuote cod = ShippingChargeCalculator.calculate(card(), EXAMPLE, PaymentMethod.COD, d("1500"), false, free, "CONFIGURED", false);
++        assertEquals(d("47.20"), cod.total()); // COD 40 + 18% GST
++        ShippingQuote codWaived = ShippingChargeCalculator.calculate(card(), EXAMPLE, PaymentMethod.COD, d("1500"), false,
++                new FreeShippingDecision(true, "r2", "All free", true), "CONFIGURED", false);
++        assertEquals(d("0.00"), codWaived.total());
++    }
++
++    @Test void fallbackQuotesAreFlaggedEstimated() {
++        ShippingQuote q = ShippingChargeCalculator.calculate(card(), EXAMPLE, PaymentMethod.PREPAID, d("100"), false,
++                FreeShippingDecision.NONE, "FALLBACK", true);
++        assertTrue(q.estimated());
++        assertEquals("FALLBACK", q.priceSource());
++    }
++
++    @Test void missingSlabIsAnErrorNotAGuess() {
++        RateCard c = new RateCard("gap", List.of(new WeightSlab(d("0"), d("1"), d("50"), null, null)),
++                d("0"), d("0"), d("0"), d("0"), d("0"), d("0"), d("0"), GstMode.NONE, 5000, d("0.5"), d("0.5"));
++        assertThrows(ShippingValidationException.class, () ->
++                ShippingChargeCalculator.calculate(c, EXAMPLE, PaymentMethod.PREPAID, d("100"), false, FreeShippingDecision.NONE, "CONFIGURED", false));
++    }
++
++    @Test void invalidInputsAreRejected() {
++        assertThrows(ShippingValidationException.class, () -> new Parcel("x", d("0"), d("1"), d("1"), d("1"), 1));
++        assertThrows(ShippingValidationException.class, () -> new Parcel("x", d("1"), d("0"), d("1"), d("1"), 1));
++        assertThrows(ShippingValidationException.class, () -> new Parcel("x", d("1"), d("1"), d("1"), d("1"), 0));
++        assertThrows(ShippingValidationException.class, () -> ChargeableWeightCalculator.calculate(List.of(), 5000, d("0.5"), d("0.5")));
++    }
++
++    @Test void pincodeFormat() {
++        assertTrue(PincodeFormat.isValid("500001"));
++        assertTrue(PincodeFormat.isValid("110001"));
++        assertFalse(PincodeFormat.isValid("050001"));   // cannot start with 0
++        assertFalse(PincodeFormat.isValid("50001"));
++        assertFalse(PincodeFormat.isValid("5000011"));
++        assertFalse(PincodeFormat.isValid("50000A"));
++        assertFalse(PincodeFormat.isValid(null));
++        assertThrows(ShippingValidationException.class, () -> PincodeFormat.require("abc", "deliveryPincode"));
++    }
++
++    // ---- free shipping rules ----
++    private static FreeShippingRule cartRule(String id, int prio, String threshold, boolean afterDiscount, boolean prepaidOnly) {
++        return new FreeShippingRule(id, "Free above " + threshold, FreeShippingRule.Type.CART_VALUE, d(threshold), afterDiscount,
++                prepaidOnly, false, Set.of(), Set.of(), Set.of(), Set.of(), null, null, prio, null, null, true);
++    }
++    private static FreeShippingContext ctx(String subtotal, String discount, PaymentMethod pm) {
++        return new FreeShippingContext(d(subtotal), d(discount), List.of(new FreeShippingContext.Item("p1", "Books")),
++                "110001", "NATIONAL", pm, null, null, Instant.parse("2026-12-19T00:00:00Z"));
++    }
++
++    @Test void cartValueThresholdExample() {
++        // Cart Rs 1,500, threshold Rs 999 => free
++        assertTrue(FreeShippingEvaluator.evaluate(List.of(cartRule("a", 1, "999", true, false)), ctx("1500", "0", PaymentMethod.PREPAID)).eligible());
++    }
++
++    @Test void thresholdIsEvaluatedAfterDiscountByDefault() {
++        List<FreeShippingRule> after = List.of(cartRule("a", 1, "999", true, false));
++        List<FreeShippingRule> before = List.of(cartRule("b", 1, "999", false, false));
++        assertFalse(FreeShippingEvaluator.evaluate(after, ctx("1100", "200", PaymentMethod.PREPAID)).eligible());   // 900 < 999
++        assertTrue(FreeShippingEvaluator.evaluate(before, ctx("1100", "200", PaymentMethod.PREPAID)).eligible());
++    }
++
++    @Test void prepaidOnlyRuleDoesNotApplyToCod() {
++        List<FreeShippingRule> rules = List.of(cartRule("a", 1, "999", true, true));
++        assertTrue(FreeShippingEvaluator.evaluate(rules, ctx("1500", "0", PaymentMethod.PREPAID)).eligible());
++        assertFalse(FreeShippingEvaluator.evaluate(rules, ctx("1500", "0", PaymentMethod.COD)).eligible());
++    }
++
++    @Test void lowestPriorityNumberWinsAndInactiveOrExpiredIgnored() {
++        FreeShippingRule expired = new FreeShippingRule("x", "Expired", FreeShippingRule.Type.CART_VALUE, d("0"), true, false, false,
++                Set.of(), Set.of(), Set.of(), Set.of(), null, null, 0, null, Instant.parse("2026-01-01T00:00:00Z"), true);
++        FreeShippingRule inactive = new FreeShippingRule("y", "Off", FreeShippingRule.Type.CART_VALUE, d("0"), true, false, false,
++                Set.of(), Set.of(), Set.of(), Set.of(), null, null, 0, null, null, false);
++        FreeShippingDecision d = FreeShippingEvaluator.evaluate(
++                List.of(expired, inactive, cartRule("low", 50, "100", true, false), cartRule("high", 5, "100", true, false)),
++                ctx("500", "0", PaymentMethod.PREPAID));
++        assertEquals("high", d.ruleId());
++    }
++
++    @Test void productRuleRequiresEveryItemToQualify() {
++        FreeShippingRule r = new FreeShippingRule("p", "Free books", FreeShippingRule.Type.CATEGORY, null, true, false, false,
++                Set.of(), Set.of("Books"), Set.of(), Set.of(), null, null, 1, null, null, true);
++        FreeShippingContext allBooks = new FreeShippingContext(d("500"), d("0"), List.of(new FreeShippingContext.Item("1", "Books")),
++                "110001", "NATIONAL", PaymentMethod.PREPAID, null, null, Instant.now());
++        FreeShippingContext mixed = new FreeShippingContext(d("500"), d("0"),
++                List.of(new FreeShippingContext.Item("1", "Books"), new FreeShippingContext.Item("2", "Toys")),
++                "110001", "NATIONAL", PaymentMethod.PREPAID, null, null, Instant.now());
++        assertTrue(FreeShippingEvaluator.evaluate(List.of(r), allBooks).eligible());
++        assertFalse(FreeShippingEvaluator.evaluate(List.of(r), mixed).eligible());
++    }
++
++    @Test void promoAndMembershipAndPincodeAndZoneRules() {
++        FreeShippingRule promo = new FreeShippingRule("pr", "Promo", FreeShippingRule.Type.PROMOTION, null, true, false, false,
++                Set.of(), Set.of(), Set.of(), Set.of(), "FREESHIP", null, 1, null, null, true);
++        FreeShippingRule member = new FreeShippingRule("m", "Gold", FreeShippingRule.Type.MEMBERSHIP, null, true, false, false,
++                Set.of(), Set.of(), Set.of(), Set.of(), null, "GOLD", 1, null, null, true);
++        FreeShippingRule pin = new FreeShippingRule("pin", "Pin", FreeShippingRule.Type.PINCODE, null, true, false, false,
++                Set.of(), Set.of(), Set.of("110001"), Set.of(), null, null, 1, null, null, true);
++        FreeShippingRule zone = new FreeShippingRule("z", "Zone", FreeShippingRule.Type.ZONE, null, true, false, false,
++                Set.of(), Set.of(), Set.of(), Set.of("LOCAL"), null, null, 1, null, null, true);
++        FreeShippingContext base = ctx("100", "0", PaymentMethod.PREPAID);
++        assertFalse(FreeShippingEvaluator.evaluate(List.of(promo, member, zone), base).eligible());
++        assertTrue(FreeShippingEvaluator.evaluate(List.of(pin), base).eligible());
++        assertTrue(FreeShippingEvaluator.evaluate(List.of(promo),
++                new FreeShippingContext(d("100"), d("0"), base.items(), "110001", "NATIONAL", PaymentMethod.PREPAID, "freeship", null, base.now())).eligible());
++        assertTrue(FreeShippingEvaluator.evaluate(List.of(member),
++                new FreeShippingContext(d("100"), d("0"), base.items(), "110001", "NATIONAL", PaymentMethod.PREPAID, null, "gold", base.now())).eligible());
++    }
++
++    // ---- zones ----
++    @Test void zoneResolution() {
++        ZoneResolver.Location hyd = new ZoneResolver.Location("500001", "Hyderabad", "Hyderabad", "Telangana", true, null);
++        ZoneResolver.Location hyd2 = new ZoneResolver.Location("500081", "Hyderabad", "Rangareddy", "Telangana", true, null);
++        ZoneResolver.Location wgl = new ZoneResolver.Location("506001", "Warangal", "Warangal", "Telangana", false, null);
++        ZoneResolver.Location del = new ZoneResolver.Location("110001", "New Delhi", "Central Delhi", "Delhi", true, null);
++        ZoneResolver.Location jaipur = new ZoneResolver.Location("302001", "Jaipur", "Jaipur", "Rajasthan", false, null);
++        ZoneResolver.Location guwahati = new ZoneResolver.Location("781001", "Guwahati", "Kamrup", "Assam", false, "NORTHEAST");
++        assertEquals("LOCAL", ZoneResolver.resolve(hyd, hyd2));
++        assertEquals("REGIONAL", ZoneResolver.resolve(hyd, wgl));
++        assertEquals("METRO", ZoneResolver.resolve(hyd, del));
++        assertEquals("NATIONAL", ZoneResolver.resolve(hyd, jaipur));
++        assertEquals("NORTHEAST", ZoneResolver.resolve(hyd, guwahati));
++    }
++}
+diff --git a/vercel.json b/vercel.json
+new file mode 100644
+index 0000000..012cc8d
+--- /dev/null
++++ b/vercel.json
+@@ -0,0 +1,4 @@
++{
++  "$schema": "https://openapi.vercel.sh/vercel.json",
++  "framework": "container"
++}
+-- 
+2.43.0
+

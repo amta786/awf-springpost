@@ -23,6 +23,12 @@ public class SecurityConfig {
     @Value("${app.security.api-key:}")
     private String apiKey;
 
+    @Value("${app.security.admin-api-key:}")
+    private String adminApiKey;
+
+    @Value("${app.shipping.ratelimit.per-minute:30}")
+    private int shippingRateLimitPerMinute;
+
     @Value("${app.cors.allowed-origins:}")
     private String allowedOrigins;
 
@@ -33,7 +39,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        ApiKeyAuthFilter apiKeyFilter = new ApiKeyAuthFilter(apiKey);
+        ApiKeyAuthFilter apiKeyFilter = new ApiKeyAuthFilter(apiKey, adminApiKey);
+        ShippingRateLimitFilter rateLimitFilter = new ShippingRateLimitFilter(shippingRateLimitPerMinute);
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -44,8 +51,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/", "/api/v1/health", "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
-                .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(rateLimitFilter, ApiKeyAuthFilter.class);
         return http.build();
     }
 
@@ -58,7 +67,7 @@ public class SecurityConfig {
                 .toList();
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-API-Key"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-API-Key", "X-Client-IP", "X-Actor", "Idempotency-Key"));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);
 

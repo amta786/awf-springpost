@@ -17,9 +17,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
     private final String expectedApiKey;
+    private final String adminApiKey;
 
     public ApiKeyAuthFilter(String expectedApiKey) {
+        this(expectedApiKey, "");
+    }
+
+    /** adminApiKey (optional) additionally grants ROLE_ADMIN for /api/admin/** shipping administration. */
+    public ApiKeyAuthFilter(String expectedApiKey, String adminApiKey) {
         this.expectedApiKey = expectedApiKey == null ? "" : expectedApiKey.trim();
+        this.adminApiKey = adminApiKey == null ? "" : adminApiKey.trim();
     }
 
     @Override
@@ -50,7 +57,8 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         }
 
         String provided = extractToken(request);
-        if (provided.isEmpty() || !constantTimeEquals(expectedApiKey, provided)) {
+        boolean isAdmin = !adminApiKey.isEmpty() && !provided.isEmpty() && constantTimeEquals(adminApiKey, provided);
+        if (provided.isEmpty() || (!isAdmin && !constantTimeEquals(expectedApiKey, provided))) {
             writeJsonError(
                     response,
                     HttpServletResponse.SC_UNAUTHORIZED,
@@ -60,9 +68,11 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         }
 
         UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                "storefront-service",
+                isAdmin ? "admin-service" : "storefront-service",
                 null,
-                List.of(new SimpleGrantedAuthority("ROLE_SERVICE")));
+                isAdmin
+                        ? List.of(new SimpleGrantedAuthority("ROLE_SERVICE"), new SimpleGrantedAuthority("ROLE_ADMIN"))
+                        : List.of(new SimpleGrantedAuthority("ROLE_SERVICE")));
         SecurityContextHolder.getContext().setAuthentication(auth);
         filterChain.doFilter(request, response);
     }
