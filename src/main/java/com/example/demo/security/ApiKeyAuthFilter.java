@@ -35,10 +35,19 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
             return true;
         }
         String path = request.getRequestURI();
+        if (path == null) {
+            return false;
+        }
         return "/".equals(path)
                 || "/api/v1/health".equals(path)
                 || "/actuator/health".equals(path)
-                || (path != null && path.startsWith("/actuator/health/"));
+                || path.startsWith("/actuator/health/")
+                || "/swagger-ui.html".equals(path)
+                || path.startsWith("/swagger-ui/")
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/api/webhooks/shipping/")
+                || path.startsWith("/api/v1/webhooks/shipping/")
+                || "/api/v1/webhooks/razorpay".equals(path);
     }
 
     @Override

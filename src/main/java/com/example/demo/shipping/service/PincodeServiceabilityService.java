@@ -4,6 +4,7 @@ import com.example.demo.shipping.dto.PincodeServiceability;
 import com.example.demo.shipping.dto.PincodeServiceability.CourierOption;
 import com.example.demo.shipping.dto.PincodeServiceability.LocationInfo;
 import com.example.demo.shipping.dto.PincodeServiceability.Status;
+import com.example.demo.shipping.dto.ShippingDtos;
 import com.example.demo.shipping.model.CourierPartnerEntity;
 import com.example.demo.shipping.model.CourierServiceabilityEntity;
 import com.example.demo.shipping.model.ShippingPincodeEntity;
@@ -124,5 +125,59 @@ public class PincodeServiceabilityService {
 
     private static PincodeServiceability unavailable(String pincode, Status status, LocationInfo location, Instant now, String msg) {
         return new PincodeServiceability(pincode, status, false, msg, location, false, false, false, null, null, List.of(), now);
+    }
+
+    public ShippingDtos.PincodeServiceabilityResponse checkServiceability(
+            String deliveryPincode,
+            String pickupPincode,
+            java.math.BigDecimal weight,
+            boolean isCod) {
+        PincodeServiceability p = check(deliveryPincode);
+        List<ShippingDtos.CourierAvailabilityDto> courierDtos = new ArrayList<>();
+        if (p.couriers() != null) {
+            for (PincodeServiceability.CourierOption co : p.couriers()) {
+                courierDtos.add(new ShippingDtos.CourierAvailabilityDto(
+                        co.courierCode(),
+                        co.courierName(),
+                        p.deliverable(),
+                        co.prepaid(),
+                        co.cod(),
+                        co.reversePickup(),
+                        co.estDaysMax() != null ? co.estDaysMax() : 3,
+                        java.math.BigDecimal.valueOf(99.0),
+                        true,
+                        co.source() != null ? co.source() : "DB"
+                ));
+            }
+        }
+        int minDays = p.estimatedDaysMin() != null ? p.estimatedDaysMin() : 2;
+        int maxDays = p.estimatedDaysMax() != null ? p.estimatedDaysMax() : 5;
+        java.time.LocalDate estDate = java.time.LocalDate.now().plusDays(maxDays);
+        String zoneCode = p.location() != null ? p.location().zoneCode() : "NATIONAL";
+        String city = p.location() != null ? p.location().city() : null;
+        String district = p.location() != null ? p.location().district() : null;
+        String state = p.location() != null ? p.location().state() : null;
+        String region = p.location() != null ? p.location().region() : null;
+
+        return new ShippingDtos.PincodeServiceabilityResponse(
+                true,
+                p.deliverable(),
+                p.deliverable(),
+                p.pincode(),
+                p.status() != null ? p.status().name() : "DELIVERY_AVAILABLE",
+                p.message(),
+                city,
+                district,
+                state,
+                region,
+                zoneCode,
+                p.prepaidAvailable(),
+                p.codAvailable(),
+                p.reversePickupAvailable(),
+                minDays,
+                maxDays,
+                estDate,
+                courierDtos
+        );
     }
 }

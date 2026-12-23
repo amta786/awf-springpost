@@ -1,31 +1,24 @@
-# AWF Spring Boot PostgreSQL Backend
+# AWF SpringPost (`https://github.com/amta786/awf-springpost`)
 
-Upgraded REST API backend based on `amta786/awf-springpost`, built with **Java 21**, **Spring Boot 3.5.16**, **Spring Data JPA**, **Spring Security**, **PostgreSQL (Neon)**, and **Vercel Container Runtime (`Dockerfile.vercel`)**.
+Centralized Spring Boot shipping, PIN code serviceability, courier adapter, and e-commerce backend microservice (**Java 21**, **Spring Boot 3.5.16**, **PostgreSQL**, **Flyway**, **Redis**, **Resilience4j**, **OpenAPI/Swagger**).
 
-## Schema & Endpoints
+## Shipping Architecture Modules
 
-Matches the exact PostgreSQL tables shared with the main storefront (`users`, `products`, `product_media`, `orders`, `payments`):
+- **Flyway Migrations (`V1__shipping_schema.sql`, `V2__seed_shipping_data.sql`)**: 15 PostgreSQL tables (`shipping_zones`, `shipping_pincodes`, `shipping_methods`, `courier_partners`, `courier_serviceability`, `shipping_rates`, `shipping_weight_slabs`, `warehouses`, `warehouse_inventory`, `shipping_rules`, `shipping_calculations`, `shipments`, `shipment_tracking_events`, `shipping_rate_history`, `reverse_pickups`).
+- **Modular Courier Adapters**: `ShiprocketCourierAdapter`, `DelhiveryCourierAdapter`, `BlueDartCourierAdapter`, `EcomExpressCourierAdapter`, and `ManualCourierAdapter` with Resilience4j circuit breaker / retry / timeout and automatic configured-rule fallback.
+- **Centralized Calculation & Warehouse Engine**:
+  - Volumetric weight: `(L × W × H) / volumetricDivisor` vs actual weight (`max(actual, volumetric)`) with configurable weight-slab rounding.
+  - Multi-warehouse stock-aware routing & shipment consolidation.
+  - Free-shipping rules evaluated *after* order discounts across threshold, product, category, PIN/zone, prepaid-only, promo, and membership rules + GST calculation.
 
-- `GET /api/v1/health` — Public service and database health check
-- `GET /api/v1/stats` — Record counts (protected)
-- `POST /api/v1/auth/register` — Create user with BCrypt password hashing (protected)
-- `POST /api/v1/auth/verify` — Verify email/password with BCrypt and automatic legacy-hash upgrade (protected)
-- `GET / POST / PUT / DELETE /api/v1/users/**` — User management (protected, never returns passwords)
-- `GET / POST / PUT / DELETE /api/v1/products/**` — Product catalog CRUD (protected)
-- `GET / POST / DELETE /api/v1/product-media/**` — Product media CRUD (protected)
-- `GET / POST / PUT / DELETE /api/v1/orders/**` — Order CRUD (protected)
-- `GET / POST / PUT /api/v1/payments/**` — Payment records CRUD (protected)
+## Key REST Endpoints (`/api/shipping`, `/api/shipments`, `/api/admin/shipping`, `/api/webhooks/shipping`)
 
-All protected routes require `Authorization: Bearer <SPRING_BACKEND_API_KEY>` (or `X-API-Key`).
+- `POST /api/shipping/check-pincode` & `GET /api/shipping/serviceability/{pincode}` (rate-limited)
+- `POST /api/shipping/calculate` & `GET /api/shipping/estimate`
+- `GET /api/shipping/methods` & `GET /api/shipping/warehouses`
+- `POST /api/shipments/create`, `GET /api/shipments/{shipmentId}`, `GET /api/shipments/{shipmentId}/tracking`, `POST /api/shipments/{shipmentId}/schedule-pickup`, `POST /api/shipments/{shipmentId}/cancel`, `POST /api/shipments/{shipmentId}/ndr`, `POST /api/shipments/{shipmentId}/reverse-pickup`
+- `GET/POST/PUT /api/admin/shipping/*` (rates, bulk rate update, zones, CSV/JSON PIN code import, weight slabs, free-shipping rules, warehouses, encrypted courier settings, analytics, audit logs)
+- `POST /api/webhooks/shipping/{courier}` (HMAC-SHA256 verified courier tracking callback)
+- Swagger UI: `/swagger-ui.html` (`OpenAPI` JSON at `/v3/api-docs`)
 
-## Deploy to Vercel (Container Runtime)
-
-1. Either push the contents of `spring-backend/` to `https://github.com/amta786/awf-springpost`, **or** import this repository into a separate Vercel project with **Root Directory** set to `spring-backend`.
-2. Vercel automatically detects `Dockerfile.vercel` and builds the Java 21 container.
-3. Add these **Environment Variables** in the Spring Boot Vercel project:
-   - `DATABASE_URL` — your Neon PostgreSQL connection string (`postgresql://...`)
-   - `SPRING_BACKEND_API_KEY` — a strong random secret (e.g. `openssl rand -hex 32`)
-   - `CORS_ALLOWED_ORIGINS` — optional comma-separated origins (leave empty when called server-to-server)
-4. In your main storefront project (AI Studio Secrets and/or Vercel Environment Variables), set:
-   - `SPRING_BACKEND_URL=https://awf-springpost.vercel.app` (your deployed Spring Boot URL)
-   - `SPRING_BACKEND_API_KEY` — the exact same secret from step 3
+See `DEPLOYMENT.md` for Docker Compose (`postgres` + `redis` + `awf-springpost`) and environment variables.

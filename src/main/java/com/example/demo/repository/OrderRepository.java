@@ -7,6 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OrderRepository extends JpaRepository<OrderEntity, String> {
     List<OrderEntity> findAllByOrderByCreatedAtDesc();
-    Optional<OrderEntity> findByGatewayOrderId(String gatewayOrderId);
     List<OrderEntity> findByUserIdOrderByCreatedAtDesc(String userId);
+    Optional<OrderEntity> findByGatewayOrderId(String gatewayOrderId);
 }
